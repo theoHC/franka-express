@@ -1,8 +1,9 @@
 """Uses motion planning interface to pick up an object."""
 
 from geometry_msgs.msg import Pose
+# from MoveItPythonAPI.motion_planning.motion_planning.motionplanninginterface import MotionPlanningInterface
+from motion_planning.motionplanninginterface import MotionPlanningInterface
 
-from MoveItPythonAPI.motion_planning.motionplanninginterface import MotionPlanningInterface
 
 import rclpy
 from rclpy.callback_groups import MutuallyExclusiveCallbackGroup
@@ -16,7 +17,7 @@ class Pick(Node):
 
     def __init__(self):
         """Set up motion planning interface and create service."""
-        super().__init__('main_robot_node')
+        super().__init__('pick')
 
         self.interface = MotionPlanningInterface(
             node=self,
