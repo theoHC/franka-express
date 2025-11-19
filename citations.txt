@@ -1,0 +1,2 @@
+https://github.com/JMU-ROBOTICS-VIVA/ros2_aruco/tree/main/ros2_aruco accessed 11/19
+https://automaticaddison.com/how-to-publish-tf-between-an-aruco-marker-and-a-camera/ accesssed 11/19
