@@ -18,9 +18,11 @@ class Mapper:
 
         Returns
         -------
-        List of car info dicts
-        String name of length of track
+        List of car info dicts:
+        list car dicts
+        String name of track frame
         Float length of track
 
         """
+
         pass
