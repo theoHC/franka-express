@@ -3,7 +3,7 @@
 from geometry_msgs.msg import Pose
 
 # from MoveItPythonAPI.motion_planning.motion_planning.motionplanninginterface import MotionPlanningInterface
-from motion_planning.motionplanninginterface import MotionPlanningInterface
+from MoveItPythonAPI.motion_planning import MotionPlanner
 
 
 import rclpy
@@ -44,16 +44,32 @@ class Conductor(Node):
 
         self.tf_listener = tf2_ros.TransformListener(self.tf_buffer, self)
 
-        self.create_service(Empty, '/choochoo', self.dotrainstuff)
+        self.create_service(Empty, '/choochoo', self.doTrainStuff)
 
         self.mapper = mapper.Mapper(self, self.interface)
         self.railer = railer.Railer(self, self.interface)
 
-    async def dotrainstuff(self):
+    async def doTrainStuff(self):
         """Do all the train stuff."""
         carinfo, trackframe, tracklen = await self.mapper.arucomap()
 
         await self.railer.rail(carinfo, trackframe, tracklen)
+
+    def genCarInfo(
+        framename: str,
+        length: float,
+        grabHeight: float,
+        height: float,
+        hasBogies: bool,
+    ):
+        """Generate a dict of car info."""
+        return {
+            'frame': framename,
+            'length': length,
+            'grabheight': grabHeight,
+            'height': height,
+            'hasBogies': hasBogies,
+        }
 
 
 def main(args=None):
