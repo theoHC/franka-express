@@ -1,0 +1,17 @@
+handeye_server:
+  ros__parameters:
+    name: "my_eih_calib"
+    calibration_type: "eye_in_hand"
+    robot_base_frame: "base_link"
+    robot_effector_frame: "ee_link"
+    tracking_base_frame: "optical_origin"
+    tracking_marker_frame: "optical_target"
+
+handeye_rqt_calibrator:
+  ros__parameters:
+    name: "my_eih_calib"
+    calibration_type: "eye_in_hand"
+    robot_base_frame: "base_link"
+    robot_effector_frame: "ee_link"
+    tracking_base_frame: "optical_origin"
+    tracking_marker_frame: "optical_target"

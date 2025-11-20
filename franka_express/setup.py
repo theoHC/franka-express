@@ -1,4 +1,6 @@
 from setuptools import find_packages, setup
+import os
+from glob import glob
 
 package_name = 'franka_express'
 
@@ -10,6 +12,12 @@ setup(
         ('share/ament_index/resource_index/packages',
             ['resource/' + package_name]),
         ('share/' + package_name, ['package.xml']),
+        (os.path.join('share', package_name, 'launch'), glob('launch/*.py')),
+        (os.path.join('share', package_name, 'launch'), glob('launch/*.xml')),
+        (
+            os.path.join('share', package_name, 'config'),
+            glob('config/planning_scene.yaml'),
+        ),
     ],
     install_requires=['setuptools'],
     zip_safe=True,
@@ -24,6 +32,9 @@ setup(
     },
     entry_points={
         'console_scripts': [
+             'pick = franka_express.pick:main',
+             'camera = franka_express.camera:main',
+             'WebCamArucoNode = franka_express.WebCamArucoNode:main'
         ],
     },
 )
