@@ -1,6 +1,7 @@
 """Uses motion planning interface to pick up an object."""
 
 from geometry_msgs.msg import Pose
+
 # from MoveItPythonAPI.motion_planning.motion_planning.motionplanninginterface import MotionPlanningInterface
 from motion_planning.motionplanninginterface import MotionPlanningInterface
 
@@ -8,6 +9,15 @@ from motion_planning.motionplanninginterface import MotionPlanningInterface
 import rclpy
 from rclpy.callback_groups import MutuallyExclusiveCallbackGroup
 from rclpy.node import Node
+
+import tf2_ros
+from tf2_ros import (
+    ConnectivityException,
+    ExtrapolationException,
+    LookupException,
+)
+
+from franka_express import mapper, railer
 
 from std_srvs.srv import Empty
 
@@ -30,7 +40,20 @@ class Conductor(Node):
         )
         self.callback = MutuallyExclusiveCallbackGroup()
 
-        
+        self.tf_buffer = tf2_ros.Buffer()
+
+        self.tf_listener = tf2_ros.TransformListener(self.tf_buffer, self)
+
+        self.create_service(Empty, '/choochoo', self.dotrainstuff)
+
+        self.mapper = mapper.Mapper(self, self.interface)
+        self.railer = railer.Railer(self, self.interface)
+
+    async def dotrainstuff(self):
+        """Do all the train stuff."""
+        carinfo, trackframe, tracklen = await self.mapper.arucomap()
+
+        await self.railer.rail(carinfo, trackframe, tracklen)
 
 
 def main(args=None):
