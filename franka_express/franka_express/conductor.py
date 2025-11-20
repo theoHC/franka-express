@@ -3,7 +3,7 @@
 from geometry_msgs.msg import Pose
 
 # from MoveItPythonAPI.motion_planning.motion_planning.motionplanninginterface import MotionPlanningInterface
-from MoveItPythonAPI.motion_planning import MotionPlanner
+from motion_planning.motionplanninginterface import MotionPlanningInterface
 
 
 import rclpy
