@@ -12,12 +12,12 @@ from rclpy.node import Node
 from std_srvs.srv import Empty
 
 
-class Pick(Node):
+class Conductor(Node):
     """User node."""
 
     def __init__(self):
         """Set up motion planning interface and create service."""
-        super().__init__('pick')
+        super().__init__('conductor')
 
         self.interface = MotionPlanningInterface(
             node=self,
@@ -34,7 +34,7 @@ class Pick(Node):
 def main(args=None):
     """User Node."""
     rclpy.init(args=args)
-    node = Pick()
+    node = Conductor()
     rclpy.spin(node)
     node.destroy_node()
     rclpy.shutdown()
