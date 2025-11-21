@@ -1,0 +1,81 @@
+"""Uses motion planning interface to pick up an object."""
+
+from geometry_msgs.msg import Pose
+
+# from MoveItPythonAPI.motion_planning.motion_planning.motionplanninginterface import MotionPlanningInterface
+from motion_planning.motionplanninginterface import MotionPlanningInterface
+
+
+import rclpy
+from rclpy.callback_groups import MutuallyExclusiveCallbackGroup
+from rclpy.node import Node
+
+import tf2_ros
+from tf2_ros import (
+    ConnectivityException,
+    ExtrapolationException,
+    LookupException,
+)
+
+from franka_express import mapper, railer
+
+from std_srvs.srv import Empty
+
+
+class Conductor(Node):
+    """User node."""
+
+    def __init__(self):
+        """Set up motion planning interface and create service."""
+        super().__init__('conductor')
+
+        self.interface = MotionPlanningInterface(
+            node=self,
+            eename='fer_hand_tcp',
+            groupname='fer_arm',
+            basename='base',
+            accel_factor=0.1,
+            vel_factor=0.1,
+            max_cart_speed=0.2,
+        )
+        self.callback = MutuallyExclusiveCallbackGroup()
+
+        self.tf_buffer = tf2_ros.Buffer()
+
+        self.tf_listener = tf2_ros.TransformListener(self.tf_buffer, self)
+        self.tf_buffer.transform
+        self.create_service(Empty, '/choochoo', self.doTrainStuff)
+
+        self.mapper = mapper.Mapper(self, self.interface)
+        self.railer = railer.Railer(self, self.interface)
+
+    async def doTrainStuff(self, request, response):
+        """Do all the train stuff."""
+        carinfo, trackframe, tracklen = await self.mapper.arucomap()
+        await self.mapper.send_frozen_transform('aruco_marker_6')
+        # await self.railer.rail(carinfo, trackframe, tracklen)
+        return response
+    def genCarInfo(
+        framename: str,
+        length: float,
+        grabHeight: float,
+        height: float,
+        hasBogies: bool,
+    ):
+        """Generate a dict of car info."""
+        return {
+            'frame': framename,
+            'length': length,
+            'grabHeight': grabHeight,
+            'height': height,
+            'hasBogies': hasBogies,
+        }
+
+
+def main(args=None):
+    """User Node."""
+    rclpy.init(args=args)
+    node = Conductor()
+    rclpy.spin(node)
+    node.destroy_node()
+    rclpy.shutdown()
