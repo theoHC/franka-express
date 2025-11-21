@@ -4,22 +4,27 @@ import yaml
 from easy_handeye2_msgs.msg import HandeyeCalibration, HandeyeCalibrationParameters
 from rclpy.node import Node, ParameterDescriptor, ParameterType
 from rosidl_runtime_py import set_message_fields, message_to_yaml
-from ament_index_python.packages import get_package_prefix
+from ament_index_python.packages import get_package_share_directory  
+from . import CALIBRATIONS_DIRECTORY   
 
-from . import CALIBRATIONS_DIRECTORY
+# Get the source directory path instead of install directory
+def get_source_path():
+    """Get the source directory by finding the workspace root"""
+    try:
+        package_share_dir = get_package_share_directory('franka_express')
+        # Extract workspace path by going up from install directory
+        workspace_path = package_share_dir.split('/install/')[0]
+        return os.path.join(workspace_path, 'src', 'FrankaFinalProject', 'franka_express')
+    except Exception as e:
+        raise RuntimeError(f"Could not determine workspace path: {e}")
 
+SOURCE_DIR = get_source_path()
 
-pkg_prefix = get_package_prefix('easy_handeye2')
+def get_calibration_file_path(name: str = 'franka_calib') -> str:
+    """Get the calibration file path based on calibration name"""
+    return os.path.join(SOURCE_DIR, 'config', f'{name}_calibration.yaml')
 
-# Extract workspace path
-workspace_path = pkg_prefix.split('/install/')[0]
-config_path = (
-    f'{workspace_path}'
-    '/src/FrankaFinalProject'
-    '/franka_express/config/calibration.yaml'
-)
-
-CALIBRATION_FILE = config_path
+CALIBRATION_FILE = get_calibration_file_path()
 
 def filepath_for_calibration(name) -> pathlib.Path:
     return CALIBRATIONS_DIRECTORY / f'{name}.calib'
@@ -28,14 +33,13 @@ class HandeyeCalibrationParametersProvider:
     def __init__(self, node: Node):
         self.node = node
         # declare and read parameters
-        self.node.declare_parameter('name', '',  descriptor=ParameterDescriptor(type=ParameterType.PARAMETER_STRING))
+        self.node.declare_parameter('name','franka_calib',  descriptor=ParameterDescriptor(type=ParameterType.PARAMETER_STRING))
         self.node.declare_parameter('calibration_type', '', descriptor=ParameterDescriptor(type=ParameterType.PARAMETER_STRING))
         self.node.declare_parameter('robot_base_frame', '', descriptor=ParameterDescriptor(type=ParameterType.PARAMETER_STRING))
         self.node.declare_parameter('robot_effector_frame', '', descriptor=ParameterDescriptor(type=ParameterType.PARAMETER_STRING))
         self.node.declare_parameter('tracking_base_frame', '', descriptor=ParameterDescriptor(type=ParameterType.PARAMETER_STRING))
         self.node.declare_parameter('tracking_marker_frame', '', descriptor=ParameterDescriptor(type=ParameterType.PARAMETER_STRING))
         self.node.declare_parameter('freehand_robot_movement', True)
-
     def read(self):
         ret = HandeyeCalibrationParameters(
             name=self.node.get_parameter('name').get_parameter_value().string_value,
@@ -48,20 +52,42 @@ class HandeyeCalibrationParametersProvider:
         )
         return ret
 
-def load_calibration() -> HandeyeCalibration:
-    """Load calibration from config/calibration.yaml"""
-    with open(CALIBRATION_FILE) as f:
-        m = yaml.full_load(f.read())
+def load_calibration(name: str = 'franka_calib') -> HandeyeCalibration:
+    """Load calibration from config/{name}_calibration.yaml"""
+    calibration_file = get_calibration_file_path(name)
+    with open(calibration_file) as f:
+        data = yaml.full_load(f.read())
+    
     ret = HandeyeCalibration()
-    set_message_fields(ret, m)
+    # Handle nested structure with 'parameters' and 'transform' keys
+    if 'parameters' in data:
+        set_message_fields(ret, data)
+    else:
+        set_message_fields(ret, data)
     return ret
 
-def save_calibration(calibration: HandeyeCalibration) -> pathlib.Path:
-    """Save calibration to config/calibration.yaml"""
-    config_dir = CALIBRATION_FILE
+def save_calibration(calibration: HandeyeCalibration, name: str = 'franka_calib') -> pathlib.Path:
+    """Save calibration to config/{name}_calibration.yaml"""
+    calibration_file = get_calibration_file_path(name)
+    config_dir = os.path.dirname(calibration_file)
     if not os.path.exists(config_dir):
         os.makedirs(config_dir)
-    
-    with open(CALIBRATION_FILE, 'w') as f:
+
+    with open(calibration_file, 'w') as f:
         f.write(message_to_yaml(calibration))
-    return CALIBRATION_FILE
+    return calibration_file
+
+def publish_calibration(node: Node, publisher, calibration: HandeyeCalibration, name: str = 'default') -> None:
+    """Save calibration and publish it via the provided publisher"""
+    # Save to file
+    save_calibration(calibration, name)
+    # Publish the calibration
+    publisher.publish(calibration)
+    node.get_logger().info(f"Calibration '{name}' saved and published")
+
+def load_and_publish_calibration(node: Node, publisher, name: str = 'default') -> None:
+    """Load calibration from file and publish it via the provided publisher"""
+    calibration = load_calibration(name)
+    publisher.publish(calibration)
+    node.get_logger().info(f"Calibration '{name}' loaded and published")
+

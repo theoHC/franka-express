@@ -1,0 +1,20 @@
+parameters:
+  name: franka_calib
+  calibration_type: eye_in_hand
+  robot_base_frame: base
+  robot_effector_frame: fer_hand_tcp
+  tracking_base_frame: camera_color_optical_frame
+  tracking_marker_frame: aruco_marker_0
+  freehand_robot_movement: true
+  move_group_namespace: /
+  move_group: manipulator
+transform:
+  translation:
+    x: -0.24828152095549397
+    y: -0.025871070268426638
+    z: 0.23035379608744858
+  rotation:
+    x: -0.0
+    y: -2.220446049250313e-16
+    z: 1.749419489161327e-17
+    w: 0.9999999999999999
