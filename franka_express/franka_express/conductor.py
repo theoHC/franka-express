@@ -43,7 +43,7 @@ class Conductor(Node):
         self.tf_buffer = tf2_ros.Buffer()
 
         self.tf_listener = tf2_ros.TransformListener(self.tf_buffer, self)
-
+        self.tf_buffer.transform
         self.create_service(Empty, '/choochoo', self.doTrainStuff)
 
         self.mapper = mapper.Mapper(self, self.interface)

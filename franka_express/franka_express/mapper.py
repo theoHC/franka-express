@@ -24,5 +24,4 @@ class Mapper:
         Float length of track
 
         """
-
         pass
