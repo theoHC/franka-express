@@ -7,7 +7,9 @@ from rosidl_runtime_py import set_message_fields, message_to_yaml
 
 from . import CALIBRATIONS_DIRECTORY
 
-CALIBRATION_FILE = pathlib.Path(__file__).parent.parent / 'config' / 'calibration.yaml'
+PACKAGE_DIR = pathlib.Path(__file__).resolve().parent.parent
+CONFIG_DIR = PACKAGE_DIR / "config"
+CALIBRATION_FILE = CONFIG_DIR / "calibration.yaml"
 
 def filepath_for_calibration(name) -> pathlib.Path:
     return CALIBRATIONS_DIRECTORY / f'{name}.calib'
