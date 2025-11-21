@@ -17,7 +17,7 @@ class Mapper:
         self.tf_listener = self.node.tf_listener
         self.tf_broadcaster = TransformBroadcaster(node)
 
-    async def arucomap(self):
+    async def arucomap(self, markerframe):
         """
         Find aruco-tagged train cars and track section.
 
@@ -32,6 +32,9 @@ class Mapper:
         Float length of track
 
         """
+        # Testing
+        # Command robot to move where it can see the entire scene
+        # Aruco marker 6 is the track and 4 is the car
         try:
             t = self.tf_buffer.lookup_transform(
                 'camera_link',
@@ -42,10 +45,16 @@ class Mapper:
             self.node.get_logger().info(f'x pos {x_pos}')
         except Exception:
             self.node.get_logger().info("waiting for transform")
-        carinfo = [6]
         track_frame = 'aruco_marker_6'
         tracklen = 0.22  # Meters
-        return carinfo, track_frame, tracklen
+        car_dict = self.node.genCarInfo(
+            markerframe,
+            0.22,
+            0.17,
+            0.41,
+            False
+        )
+        return car_dict, track_frame, tracklen
 
     async def send_frozen_transform(self, marker_frame):
         """Publishes a tf transform with the new parent as base.
@@ -65,21 +74,22 @@ class Mapper:
             p = t.transform.rotation.y
             y = t.transform.rotation.z
             w = t.transform.rotation.w
+
+            now = self.node.get_clock().now()
+            t = TransformStamped()
+            t.header.stamp = now.to_msg()
+            t.header.frame_id = 'base'
+            t.child_frame_id = f'{marker_frame}_frozen'
+            t.transform.translation.x = x
+            t.transform.translation.y = y
+            t.transform.translation.z = z
+            t.transform.rotation.x = r
+            t.transform.rotation.y = p
+            t.transform.rotation.z = y
+            t.transform.rotation.w = w
+            self.tf_broadcaster.sendTransform(t)
         except Exception:
             self.node.get_logger().info('no transform found')
-        now = self.node.get_clock().now()
-        t = TransformStamped()
-        t.header.stamp = now.to_msg()
-        t.header.frame_id = 'base'
-        t.child_frame_id = f'{marker_frame}_frozen'
-        t.transform.translation.x = x
-        t.transform.translation.y = y
-        t.transform.translation.z = z
-        t.transform.rotation.x = r
-        t.transform.rotation.y = p
-        t.transform.rotation.z = y
-        t.transform.rotation.w = w
-        self.tf_broadcaster.sendTransform(t)
 
 
 def main(args=None):
