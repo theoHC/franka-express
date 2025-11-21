@@ -16,9 +16,9 @@
         <arg name="robot_effector_frame" value="fer_hand_tcp"/>
         <arg name="freehand_robot_movement" value="true"/>
     </include>
-
-    <include file="$(find easy_handeye2)/launch/publish.launch.py">
+<!-- 
+    <include file="$(find-pkg-share easy_handeye2)/launch/publish.launch.py">
         <arg name="name" value="franka_calib"/> 
-    </include>
-  <include file="$(find easy_handeye2)/launch/publish.launch.py">
+    </include> -->
+    <!-- <include file="$(find-pkg-share easy_handeye2)/launch/publish.launch.py"/> -->
 </launch>

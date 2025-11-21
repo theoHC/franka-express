@@ -8,7 +8,9 @@ from moveit_configs_utils import MoveItConfigsBuilder
 
 
 def generate_launch_description():
-    moveit_config = MoveItConfigsBuilder("fer", package_name="franka_fer_moveit_config").to_moveit_configs()
+    moveit_config = MoveItConfigsBuilder(
+        'fer', package_name='franka_fer_moveit_config'
+    ).to_moveit_configs()
     description = generate_moveit_rviz_launch(moveit_config)
 
     pkgPath = launch_ros.substitutions.FindPackageShare(
@@ -20,7 +22,7 @@ def generate_launch_description():
     description.add_action(
         Node(
             package='franka_express',
-            executable='pick',
+            executable='trainhandler',
             parameters=[yamlPath, {'scene': yamlPath}],
         )
     )
