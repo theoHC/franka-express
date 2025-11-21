@@ -49,20 +49,20 @@ class Railer:
                 self.conductor.tf_buffer.transform(carPickupPose, 'base')
             )
 
-            await self.interface.open_gripper()
+            await self.interface.motionplanner.open_gripper()
 
             baseFrameCarPosePrePickup = baseFrameCarPoseST
             baseFrameCarPosePrePickup.pose.position.z = (
                 baseFrameCarPoseST.pose.position.z + 0.1
             )
 
-            await self.interface.planPathToPoseMsg(baseFrameCarPosePrePickup)
+            await self.interface.motionplanner.planPathToPoseMsg(baseFrameCarPosePrePickup)
 
-            await self.interface.planPathToPoseMsg(baseFrameCarPoseST)
+            await self.interface.motionplanner.planPathToPoseMsg(baseFrameCarPoseST)
 
-            await self.interface.operate_gripper_2(0.03, 1.0)
+            await self.interface.motionplanner.operate_gripper_2(0.03, 1.0)
 
-            await self.interface.planPathToPoseMsg(baseFrameCarPosePrePickup)
+            await self.interface.motionplanner.planPathToPoseMsg(baseFrameCarPosePrePickup)
 
             # get the target spot of the car
             trackfraction = i / (len(cars) + 1)
@@ -90,8 +90,8 @@ class Railer:
                 baseFrameTrackPosePreDropoff
             )
 
-            await self.interface.planPathToPoseMsg(baseFrameTrackPoseST)
+            await self.interface.motionplanner.planPathToPoseMsg(baseFrameTrackPoseST)
 
-            await self.interface.open_gripper()
+            await self.interface.motionplanner.open_gripper()
 
         pass
