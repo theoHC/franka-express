@@ -1,10 +1,5 @@
 <?xml version="1.0" ?>
 <launch>
-    <!-- RealSense Camera Launch
-    <include file="$(find-pkg-share realsense2_camera)/launch/rs_launch.py">
-        <arg name="depth_module.profile" value="1280x720x30"/>
-        <arg name="pointcloud.enable" value="true"/>
-    </include> -->
 
     <!-- Hand-Eye Calibration Launch for Franka with RealSense -->
     <include file="$(find-pkg-share easy_handeye2)/launch/calibrate.launch.py">
@@ -16,9 +11,5 @@
         <arg name="robot_effector_frame" value="fer_hand_tcp"/>
         <arg name="freehand_robot_movement" value="true"/>
     </include>
-<!-- 
-    <include file="$(find-pkg-share easy_handeye2)/launch/publish.launch.py">
-        <arg name="name" value="franka_calib"/> 
-    </include> -->
-    <!-- <include file="$(find-pkg-share easy_handeye2)/launch/publish.launch.py"/> -->
+
 </launch>
