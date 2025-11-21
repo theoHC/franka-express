@@ -40,13 +40,13 @@ class Railer:
             trackoffsetpose = PoseStamped()
             trackoffsetpose.header.frame_id = trackframe
             trackoffsetpose.pose.position.x = trackoffsetlen
+            trackoffsetpose.pose.position.z = car['grabHeight']
 
             baseframetrackposest = self.conductor.tf_buffer.transform(
                 trackoffsetpose, 'base'
             )
 
             # pick up the car
-            interface.
 
             pass
         pass
