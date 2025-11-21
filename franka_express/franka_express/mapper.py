@@ -52,12 +52,33 @@ class Mapper:
 
         Essentially gets an existing transform copies/moves it to below base
         """
+        try:
+            t = self.tf_buffer.lookup_transform(
+                'base',
+                marker_frame,
+                rclpy.time.Time()
+            )
+            x = t.transform.translation.x
+            y = t.transform.translation.y
+            z = t.transform.translation.z
+            r = t.transform.rotation.x
+            p = t.transform.rotation.y
+            y = t.transform.rotation.z
+            w = t.transform.rotation.w
+        except Exception:
+            self.node.get_logger().info('no transform found')
         now = self.node.get_clock().now()
         t = TransformStamped()
         t.header.stamp = now.to_msg()
-        t.transform.rotation.w = 1.0
         t.header.frame_id = 'base'
         t.child_frame_id = f'{marker_frame}_frozen'
+        t.transform.translation.x = x
+        t.transform.translation.y = y
+        t.transform.translation.z = z
+        t.transform.rotation.x = r
+        t.transform.rotation.y = p
+        t.transform.rotation.z = y
+        t.transform.rotation.w = w
         self.tf_broadcaster.sendTransform(t)
 
 
