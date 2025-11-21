@@ -66,7 +66,7 @@ class Conductor(Node):
         return {
             'frame': framename,
             'length': length,
-            'grabheight': grabHeight,
+            'grabHeight': grabHeight,
             'height': height,
             'hasBogies': hasBogies,
         }
