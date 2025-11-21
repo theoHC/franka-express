@@ -48,7 +48,7 @@ def load_calibration() -> HandeyeCalibration:
 
 def save_calibration(calibration: HandeyeCalibration) -> pathlib.Path:
     """Save calibration to config/calibration.yaml"""
-    config_dir = CALIBRATION_FILE.parent
+    config_dir = 'config/configuration.yaml'
     if not os.path.exists(config_dir):
         os.makedirs(config_dir)
     
