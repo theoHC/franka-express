@@ -16,7 +16,7 @@ workspace_path = pkg_prefix.split('/install/')[0]
 config_path = (
     f'{workspace_path}'
     '/src/FrankaFinalProject'
-    '/franka_express/config'
+    '/franka_express/config/calibration.yaml'
 )
 
 CALIBRATION_FILE = config_path
