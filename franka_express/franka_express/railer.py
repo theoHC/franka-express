@@ -37,32 +37,34 @@ class Railer:
         # For loop over the cars
         for i in range(len(cars)):
             car = cars[i]
-
+            self.conductor.get_logger().info(f"car dict is {car}")
             carPickupPose = PoseStamped()
             carPickupPose.header.frame_id = car['frame']
             carPickupPose.pose.position.z = car['grabHeight'] - car['height']
             carPickupPose.pose.orientation = Quaternion(
                 x=1.0, y=0.0, z=0.0, w=0.0
             )
+            self.conductor.get_logger().info(f"car info is {carPickupPose}")
 
             baseFrameCarPoseST: PoseStamped = (
                 self.conductor.tf_buffer.transform(carPickupPose, 'base')
             )
+            self.conductor.get_logger().info(f'baseFrame is {baseFrameCarPoseST}')
 
-            await self.interface.open_gripper()
+            await self.interface.Planner.open_gripper()
 
             baseFrameCarPosePrePickup = baseFrameCarPoseST
             baseFrameCarPosePrePickup.pose.position.z = (
                 baseFrameCarPoseST.pose.position.z + 0.1
             )
 
-            await self.interface.planPathToPoseMsg(baseFrameCarPosePrePickup)
+            await self.interface.Planner.planPathToPoseMsg(baseFrameCarPosePrePickup)
 
-            await self.interface.planPathToPoseMsg(baseFrameCarPoseST)
+            await self.interface.Planner.planPathToPoseMsg(baseFrameCarPoseST)
 
-            await self.interface.operate_gripper_2(0.03, 1.0)
+            await self.interface.Planner.operate_gripper_2(0.03, 1.0)
 
-            await self.interface.planPathToPoseMsg(baseFrameCarPosePrePickup)
+            await self.interface.Planner.planPathToPoseMsg(baseFrameCarPosePrePickup)
 
             # get the target spot of the car
             trackfraction = i / (len(cars) + 1)
@@ -86,12 +88,12 @@ class Railer:
                 baseFrameTrackPoseST.pose.position.z + 0.1
             )
 
-            await self.interface.planPathToPoseMsg(
+            await self.interface.Planner.planPathToPoseMsg(
                 baseFrameTrackPosePreDropoff
             )
 
-            await self.interface.planPathToPoseMsg(baseFrameTrackPoseST)
+            await self.interface.Planner.planPathToPoseMsg(baseFrameTrackPoseST)
 
-            await self.interface.open_gripper()
+            await self.interface.Planner.open_gripper()
 
         pass

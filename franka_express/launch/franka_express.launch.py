@@ -37,17 +37,17 @@ def generate_launch_description():
         )
     )
 
-    # realsense_pkg = FindPackageShare('realsense2_camera').find('realsense2_camera')
-    # realsense_launch = os.path.join(realsense_pkg, 'launch', 'rs_launch.py')
+    realsense_pkg = FindPackageShare('realsense2_camera').find('realsense2_camera')
+    realsense_launch = os.path.join(realsense_pkg, 'launch', 'rs_launch.py')
 
-    # description.add_action(
-    #     IncludeLaunchDescription(
-    #         PythonLaunchDescriptionSource(realsense_launch),
-    #         launch_arguments={
-    #             'ros_args': '--ros-args --log-level WARN'
-    #         }.items()
-    #     )
-    # )
+    description.add_action(
+        IncludeLaunchDescription(
+            PythonLaunchDescriptionSource(realsense_launch),
+            launch_arguments={
+                'ros_args': '--ros-args --log-level WARN'
+            }.items()
+        )
+    )
 
 
     return description
