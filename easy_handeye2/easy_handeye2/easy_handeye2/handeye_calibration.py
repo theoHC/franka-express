@@ -1,6 +1,5 @@
 import os
 import pathlib
-
 import yaml
 from easy_handeye2_msgs.msg import HandeyeCalibration, HandeyeCalibrationParameters
 from rclpy.node import Node, ParameterDescriptor, ParameterType
@@ -8,10 +7,10 @@ from rosidl_runtime_py import set_message_fields, message_to_yaml
 
 from . import CALIBRATIONS_DIRECTORY
 
+CALIBRATION_FILE = pathlib.Path(__file__).parent.parent / 'config' / 'calibration.yaml'
 
 def filepath_for_calibration(name) -> pathlib.Path:
     return CALIBRATIONS_DIRECTORY / f'{name}.calib'
-
 
 class HandeyeCalibrationParametersProvider:
     def __init__(self, node: Node):
@@ -37,20 +36,20 @@ class HandeyeCalibrationParametersProvider:
         )
         return ret
 
-
-def load_calibration(name) -> HandeyeCalibration:
-    filepath = filepath_for_calibration(name)
-    with open(filepath) as f:
+def load_calibration() -> HandeyeCalibration:
+    """Load calibration from config/calibration.yaml"""
+    with open(CALIBRATION_FILE) as f:
         m = yaml.full_load(f.read())
     ret = HandeyeCalibration()
     set_message_fields(ret, m)
     return ret
 
-
 def save_calibration(calibration: HandeyeCalibration) -> pathlib.Path:
-    if not os.path.exists(CALIBRATIONS_DIRECTORY):
-        os.makedirs(CALIBRATIONS_DIRECTORY)
-    filepath = filepath_for_calibration(calibration.parameters.name)
-    with open(filepath, 'w') as f:
+    """Save calibration to config/calibration.yaml"""
+    config_dir = CALIBRATION_FILE.parent
+    if not os.path.exists(config_dir):
+        os.makedirs(config_dir)
+    
+    with open(CALIBRATION_FILE, 'w') as f:
         f.write(message_to_yaml(calibration))
-    return filepath
+    return CALIBRATION_FILE
