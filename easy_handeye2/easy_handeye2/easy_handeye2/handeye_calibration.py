@@ -40,7 +40,7 @@ class HandeyeCalibrationParametersProvider:
 
 def load_calibration() -> HandeyeCalibration:
     """Load calibration from config/calibration.yaml"""
-    with open(CALIBRATION_FILE) as f:
+    with open('config/calibration.yaml') as f:
         m = yaml.full_load(f.read())
     ret = HandeyeCalibration()
     set_message_fields(ret, m)
