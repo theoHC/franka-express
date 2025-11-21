@@ -5,7 +5,7 @@ import numpy as np
 from geometry_msgs.msg import TransformStamped, PoseStamped
 from motion_planning.motionplanninginterface import MotionPlanningInterface
 import tf2_ros
-from rclpy import Node
+from rclpy.node import Node
 
 
 class Railer:
@@ -46,7 +46,7 @@ class Railer:
             )
 
             # pick up the car
-            interface.
+            # interface.
 
             pass
         pass

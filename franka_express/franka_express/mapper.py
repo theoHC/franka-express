@@ -1,17 +1,21 @@
 """Handle mapping stage."""
 
 import rclpy
+from rclpy.node import Node
+
+from tf2_ros.transform_broadcaster import TransformBroadcaster, TransformStamped
 
 
 class Mapper:
     """Object for determining contents and arrangement of scene."""
 
-    def __init__(self, node, interface):
+    def __init__(self, node: Node, interface):
         """Initialize mapper."""
         self.node = node
         self.interface = interface
         self.tf_buffer = self.node.tf_buffer
         self.tf_listener = self.node.tf_listener
+        self.tf_broadcaster = TransformBroadcaster(node)
 
     async def arucomap(self):
         """
@@ -42,6 +46,19 @@ class Mapper:
         track_frame = 'aruco_marker_6'
         tracklen = 0.22  # Meters
         return carinfo, track_frame, tracklen
+
+    async def send_frozen_transform(self, marker_frame):
+        """Publishes a tf transform with the new parent as base.
+
+        Essentially gets an existing transform copies/moves it to below base
+        """
+        now = self.node.get_clock().now()
+        t = TransformStamped()
+        t.header.stamp = now.to_msg()
+        t.transform.rotation.w = 1.0
+        t.header.frame_id = 'base'
+        t.child_frame_id = f'{marker_frame}_frozen'
+        self.tf_broadcaster.sendTransform(t)
 
 
 def main(args=None):
