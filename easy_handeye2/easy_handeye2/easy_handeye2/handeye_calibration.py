@@ -8,23 +8,40 @@ from ament_index_python.packages import get_package_share_directory
 from . import CALIBRATIONS_DIRECTORY   
 
 # Get the source directory path instead of install directory
-def get_source_path():
+def get_save_path():
     """Get the source directory by finding the workspace root"""
     try:
         package_share_dir = get_package_share_directory('franka_express')
         # Extract workspace path by going up from install directory
         workspace_path = package_share_dir.split('/install/')[0]
-        return os.path.join(workspace_path, 'src', 'FrankaFinalProject', 'franka_express')
+        return os.path.join(workspace_path, 'franka_express')
     except Exception as e:
         raise RuntimeError(f"Could not determine workspace path: {e}")
 
-SOURCE_DIR = get_source_path()
 
-def get_calibration_file_path(name: str = 'franka_calib') -> str:
+# Get the source directory path instead of install directory
+def get_load_path():
+    """Get the source directory by finding the workspace root"""
+    try:
+        package_share_dir = get_package_share_directory('franka_express')
+        # Extract workspace path by going up from install directory
+        workspace_path = package_share_dir.split('/install/')[0]
+        return os.path.join(workspace_path, 'src', 'FrankaFinalProject/franka_express')
+    except Exception as e:
+        raise RuntimeError(f"Could not determine workspace path: {e}")
+    
+def get_load_calibration_file_path(name: str = 'franka_calib') -> str:
     """Get the calibration file path based on calibration name"""
-    return os.path.join(SOURCE_DIR, 'config', f'{name}_calibration.yaml')
+    return os.path.join(get_load_path(), 'config', f'{name}_calibration.yaml')
 
-CALIBRATION_FILE = get_calibration_file_path()
+def get_save_calibration_file_path(name: str = 'franka_calib') -> str:
+    """Get the calibration file path based on calibration name"""
+    return os.path.join(get_save_path(), 'config', f'{name}_calibration.yaml')
+
+
+LOAD_CALIBRATION_FILE = get_load_calibration_file_path()
+
+SAVE_CALIBRATION_FILE = get_load_calibration_file_path()
 
 def filepath_for_calibration(name) -> pathlib.Path:
     return CALIBRATIONS_DIRECTORY / f'{name}.calib'
@@ -54,7 +71,7 @@ class HandeyeCalibrationParametersProvider:
 
 def load_calibration(name: str = 'franka_calib') -> HandeyeCalibration:
     """Load calibration from config/{name}_calibration.yaml"""
-    calibration_file = get_calibration_file_path(name)
+    calibration_file = get_load_calibration_file_path(name)
     with open(calibration_file) as f:
         data = yaml.full_load(f.read())
     
@@ -68,7 +85,7 @@ def load_calibration(name: str = 'franka_calib') -> HandeyeCalibration:
 
 def save_calibration(calibration: HandeyeCalibration, name: str = 'franka_calib') -> pathlib.Path:
     """Save calibration to config/{name}_calibration.yaml"""
-    calibration_file = get_calibration_file_path(name)
+    calibration_file = get_save_calibration_file_path(name)
     config_dir = os.path.dirname(calibration_file)
     if not os.path.exists(config_dir):
         os.makedirs(config_dir)
