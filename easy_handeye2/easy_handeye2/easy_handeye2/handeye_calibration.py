@@ -4,12 +4,22 @@ import yaml
 from easy_handeye2_msgs.msg import HandeyeCalibration, HandeyeCalibrationParameters
 from rclpy.node import Node, ParameterDescriptor, ParameterType
 from rosidl_runtime_py import set_message_fields, message_to_yaml
+from ament_index_python.packages import get_package_prefix
 
 from . import CALIBRATIONS_DIRECTORY
 
-PACKAGE_DIR = pathlib.Path(__file__).resolve().parent.parent
-CONFIG_DIR = PACKAGE_DIR / "config"
-CALIBRATION_FILE = CONFIG_DIR / "calibration.yaml"
+
+pkg_prefix = get_package_prefix('easy_handeye2')
+
+# Extract workspace path
+workspace_path = pkg_prefix.split('/install/')[0]
+config_path = (
+    f'{workspace_path}'
+    '/src/FrankaFinalProject'
+    '/franka_express/config'
+)
+
+CALIBRATION_FILE = config_path
 
 def filepath_for_calibration(name) -> pathlib.Path:
     return CALIBRATIONS_DIRECTORY / f'{name}.calib'
@@ -40,7 +50,7 @@ class HandeyeCalibrationParametersProvider:
 
 def load_calibration() -> HandeyeCalibration:
     """Load calibration from config/calibration.yaml"""
-    with open('config/calibration.yaml') as f:
+    with open(CALIBRATION_FILE) as f:
         m = yaml.full_load(f.read())
     ret = HandeyeCalibration()
     set_message_fields(ret, m)
@@ -48,7 +58,7 @@ def load_calibration() -> HandeyeCalibration:
 
 def save_calibration(calibration: HandeyeCalibration) -> pathlib.Path:
     """Save calibration to config/calibration.yaml"""
-    config_dir = 'config/configuration.yaml'
+    config_dir = CALIBRATION_FILE
     if not os.path.exists(config_dir):
         os.makedirs(config_dir)
     
