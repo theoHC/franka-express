@@ -38,12 +38,12 @@ class Conductor(Node):
             vel_factor=0.1,
             max_cart_speed=0.2,
         )
+        self.marker_frames = ['aruco_marker_4']
         self.callback = MutuallyExclusiveCallbackGroup()
 
         self.tf_buffer = tf2_ros.Buffer()
 
         self.tf_listener = tf2_ros.TransformListener(self.tf_buffer, self)
-        self.tf_buffer.transform
         self.create_service(Empty, '/choochoo', self.doTrainStuff)
 
         self.mapper = mapper.Mapper(self, self.interface)
@@ -51,11 +51,12 @@ class Conductor(Node):
 
     async def doTrainStuff(self, request, response):
         """Do all the train stuff."""
-        carinfo, trackframe, tracklen = await self.mapper.arucomap()
-        await self.mapper.send_frozen_transform('aruco_marker_6')
-        # await self.railer.rail(carinfo, trackframe, tracklen)
+        car_dict_list, track_frame, tracklen = await self.mapper.arucomap(self.marker_frames)
+        await self.railer.rail(car_dict_list, track_frame, tracklen)
         return response
+
     def genCarInfo(
+        self,
         framename: str,
         length: float,
         grabHeight: float,

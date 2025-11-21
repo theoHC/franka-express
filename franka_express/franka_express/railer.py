@@ -1,10 +1,15 @@
 """Handle railing of cars."""
 
-import transforms3d
+from geometry_msgs.msg import (
+    TransformStamped, PoseStamped, Quaternion)
+
 import numpy as np
-from geometry_msgs.msg import TransformStamped, PoseStamped
-from motion_planning.motionplanninginterface import MotionPlanningInterface
+
 import tf2_ros
+import transforms3d
+
+from motion_planning.motionplanninginterface import MotionPlanningInterface
+
 from rclpy.node import Node
 
 
@@ -32,22 +37,61 @@ class Railer:
         # For loop over the cars
         for i in range(len(cars)):
             car = cars[i]
+
+            carPickupPose = PoseStamped()
+            carPickupPose.header.frame_id = car['frame']
+            carPickupPose.pose.position.z = car['grabHeight'] - car['height']
+            carPickupPose.pose.orientation = Quaternion(
+                x=1.0, y=0.0, z=0.0, w=0.0
+            )
+
+            baseFrameCarPoseST: PoseStamped = (
+                self.conductor.tf_buffer.transform(carPickupPose, 'base')
+            )
+
+            await self.interface.open_gripper()
+
+            baseFrameCarPosePrePickup = baseFrameCarPoseST
+            baseFrameCarPosePrePickup.pose.position.z = (
+                baseFrameCarPoseST.pose.position.z + 0.1
+            )
+
+            await self.interface.planPathToPoseMsg(baseFrameCarPosePrePickup)
+
+            await self.interface.planPathToPoseMsg(baseFrameCarPoseST)
+
+            await self.interface.operate_gripper_2(0.03, 1.0)
+
+            await self.interface.planPathToPoseMsg(baseFrameCarPosePrePickup)
+
             # get the target spot of the car
             trackfraction = i / (len(cars) + 1)
 
             trackoffsetlen = tracklen * trackfraction
 
-            trackoffsetpose = PoseStamped()
-            trackoffsetpose.header.frame_id = trackframe
-            trackoffsetpose.pose.position.x = trackoffsetlen
-            trackoffsetpose.pose.position.z = car['grabHeight']
-
-            baseframetrackposest = self.conductor.tf_buffer.transform(
-                trackoffsetpose, 'base'
+            trackOffsetPose = PoseStamped()
+            trackOffsetPose.header.frame_id = trackframe
+            trackOffsetPose.pose.position.x = trackoffsetlen
+            trackOffsetPose.pose.position.z = car['grabHeight']
+            trackOffsetPose.pose.orientation = Quaternion(
+                x=1.0, y=0.0, z=0.0, w=0.0
             )
 
-            # pick up the car
-            # interface.
+            baseFrameTrackPoseST: PoseStamped = (
+                self.conductor.tf_buffer.transform(trackOffsetPose, 'base')
+            )
 
-            pass
+            baseFrameTrackPosePreDropoff = baseFrameTrackPoseST
+            baseFrameTrackPosePreDropoff.pose.position.z = (
+                baseFrameTrackPoseST.pose.position.z + 0.1
+            )
+
+            await self.interface.planPathToPoseMsg(
+                baseFrameTrackPosePreDropoff
+            )
+
+            await self.interface.planPathToPoseMsg(baseFrameTrackPoseST)
+
+            await self.interface.open_gripper()
+
         pass
