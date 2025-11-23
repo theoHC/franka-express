@@ -48,6 +48,7 @@ class Mapper:
                 t: TransformStamped = self.tf_buffer.lookup_transform(
                     marker, 'base', rclpy.time.Time()
                 )
+                t.header.frame_id = 'base'
                 t.child_frame_id = f'{marker}_frozen'
                 self.tf_broadcaster.sendTransform(t)
                 # self.node.get_logger().info(f'x pos {x}')
