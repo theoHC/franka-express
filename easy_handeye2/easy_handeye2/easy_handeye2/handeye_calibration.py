@@ -18,7 +18,7 @@ def get_save_path():
         package_share_dir = get_package_share_directory('franka_express')
         # Extract workspace path by going up from install directory
         workspace_path = package_share_dir.split('/install/')[0]
-        return os.path.join(workspace_path, 'franka_express')
+        return os.path.join(workspace_path, 'src/final-project-north-western-northwestern/franka_express')
     except Exception as e:
         raise RuntimeError(f'Could not determine workspace path: {e}')
 

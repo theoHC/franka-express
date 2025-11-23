@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<launch>
+    <node pkg="easy_handeye2"
+          exec="handeye_publisher"
+          output="screen">
+        <param name="name" value="franka_calib"/>
+    </node>
+</launch>

@@ -35,10 +35,10 @@ class Conductor(Node):
             groupname='fer_arm',
             basename='base',
             accel_factor=0.1,
-            vel_factor=0.1,
+            vel_factor=0.03,
             max_cart_speed=0.2,
         )
-        self.marker_frames = ['aruco_marker_4']
+        self.marker_frames = ['aruco_marker_4', 'aruco_marker_6']
         self.callback = MutuallyExclusiveCallbackGroup()
 
         self.tf_buffer = tf2_ros.Buffer()

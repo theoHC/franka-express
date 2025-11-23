@@ -3,18 +3,18 @@ parameters:
   calibration_type: eye_in_hand
   robot_base_frame: base
   robot_effector_frame: fer_hand_tcp
-  tracking_base_frame: camera_color_optical_frame
-  tracking_marker_frame: aruco_marker_0
+  tracking_base_frame: camera_link
+  tracking_marker_frame: fer_hand_tcp
   freehand_robot_movement: true
   move_group_namespace: /
   move_group: manipulator
 transform:
   translation:
-    x: 0.051270154562319994
-    y: 0.027646185285742152
-    z: -0.04469970352296808
+    x: 0.5551171625677198
+    y: 0.21893592719353844
+    z: 0.0643174706627748
   rotation:
-    x: -0.015441995622696146
-    y: 0.0067545804487243455
-    z: -0.7073197316480891
-    w: 0.7066928028750722
+    x: 0.01899543724487582
+    y: -0.006241011546353925
+    z: -0.30056763282051885
+    w: 0.9535509012315095

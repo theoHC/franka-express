@@ -40,7 +40,7 @@ class Mapper:
         # self.interface.planPathToPose()  # Need location
         # Aruco marker 6 is the track and 4 is the car
         car_dict_list = []
-        track_frame = 'aruco_marker_6'
+        track_frame = 'aruco_marker_4_frozen'
         tracklen = 0.22  # Meters
         for marker in markerframes:  # string in a list of strings
             car_dict = self.node.genCarInfo(marker, 0.22, 0.17, 0.41, False)
