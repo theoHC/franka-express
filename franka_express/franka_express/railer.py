@@ -32,6 +32,12 @@ class Railer:
         tracklen: length of track in meters
 
         """
+        # Load planning scene for the table
+        self.conductor.declare_parameter('scene', '')
+        self.scene_file = (
+            self.conductor.get_parameter('scene').get_parameter_value().string_value
+        )
+        self.interface.scene.LoadScene(scene=self.scene_file)
         # Get the transform from the track to the base
 
         # For loop over the cars
@@ -44,10 +50,21 @@ class Railer:
             carPickupPose.pose.orientation = Quaternion(
                 x=1.0, y=0.0, z=0.0, w=0.0
             )
+            # Add each car as a box in the planning scene
+            
             self.conductor.get_logger().info(f"car info is {carPickupPose}")
 
             baseFrameCarPoseST: PoseStamped = (
                 self.conductor.tf_buffer.transform(carPickupPose, 'base')
+            )
+            self.interface.scene.AddBox(
+                carPickupPose.pose.position.x,
+                carPickupPose.pose.position.y,
+                carPickupPose.pose.position.z,
+                0.1,  # Length
+                0.1,  # Width
+                car['height'],  # Height
+                car['frame']
             )
             self.conductor.get_logger().info(f'baseFrame is {baseFrameCarPoseST}')
 
