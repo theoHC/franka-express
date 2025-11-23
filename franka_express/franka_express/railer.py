@@ -40,7 +40,7 @@ class Railer:
             self.conductor.get_logger().info(f"car dict is {car}")
             carPickupPose = PoseStamped()
             carPickupPose.header.frame_id = car['frame']
-            carPickupPose.pose.position.z = car['grabHeight'] - car['height']
+            carPickupPose.pose.position.z = car['grabHeight'] - (car['height'])
             carPickupPose.pose.orientation = Quaternion(
                 x=1.0, y=0.0, z=0.0, w=0.0
             )
@@ -55,14 +55,14 @@ class Railer:
 
             baseFrameCarPosePrePickup = baseFrameCarPoseST
             baseFrameCarPosePrePickup.pose.position.z = (
-                baseFrameCarPoseST.pose.position.z + 0.1
+                baseFrameCarPoseST.pose.position.z
             )
 
             await self.interface.Planner.planPathToPoseMsg(baseFrameCarPosePrePickup)
 
             await self.interface.Planner.planPathToPoseMsg(baseFrameCarPoseST)
 
-            await self.interface.Planner.operate_gripper_2(0.03, 1.0)
+            await self.interface.Planner.operate_gripper_3(width=0.8, speed=0.3)
 
             await self.interface.Planner.planPathToPoseMsg(baseFrameCarPosePrePickup)
 
@@ -85,7 +85,7 @@ class Railer:
 
             baseFrameTrackPosePreDropoff = baseFrameTrackPoseST
             baseFrameTrackPosePreDropoff.pose.position.z = (
-                baseFrameTrackPoseST.pose.position.z + 0.1
+                baseFrameTrackPoseST.pose.position.z
             )
 
             await self.interface.Planner.planPathToPoseMsg(

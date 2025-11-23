@@ -29,13 +29,30 @@ def generate_launch_description():
     #     )
     # )
 
-    # publish the transforms from calibration
+    # description.add_action(
+    #     Node(
+    #         package='aruco_tracker',
+    #         executable='aruco_node',
+    #     )
+    # )
+
     description.add_action(
-        Node(
-            package='easy_handeye2',
-            executable='handeye_publisher',
-        )
+    Node(
+        package='aruco_tracker',
+        executable='aruco_node',
+        name='aruco_node',
+        parameters=[{
+            'marker_size': 0.036,
+            'aruco_dictionary_id': 'DICT_4X4_1000',
+            'image_topic': '/camera/camera/color/image_raw',
+            'camera_info_topic': '/camera/camera/color/camera_info',
+            'camera_frame': 'camera_color_optical_frame',
+            'publish_tf': True,
+            'marker_ids': [4, 6],
+        }]
     )
+)
+
 
     realsense_pkg = FindPackageShare('realsense2_camera').find('realsense2_camera')
     realsense_launch = os.path.join(realsense_pkg, 'launch', 'rs_launch.py')
@@ -48,6 +65,16 @@ def generate_launch_description():
             }.items()
         )
     )
+
+
+    # # publish the transforms from calibration
+    # description.add_action(
+    #     Node(
+    #         package='easy_handeye2',
+    #         executable='handeye_publisher',
+    #     )
+    # )
+
 
 
     return description
