@@ -51,7 +51,9 @@ class Conductor(Node):
 
     async def doTrainStuff(self, request, response):
         """Do all the train stuff."""
-        car_dict_list, track_frame, tracklen = await self.mapper.arucomap(self.marker_frames)
+        car_dict_list, track_frame, tracklen = await self.mapper.arucomap(
+            self.marker_frames
+        )
         await self.railer.rail(car_dict_list, track_frame, tracklen)
         return response
 
