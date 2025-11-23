@@ -46,7 +46,7 @@ class Mapper:
             car_dict = self.node.genCarInfo(marker, 0.22, 0.17, 0.41, False)
             car_dict_list.append(car_dict)
             try:
-                t = self.tf_buffer.lookup_transform(
+                t: TransformStamped = self.tf_buffer.lookup_transform(
                     'base', marker, rclpy.time.Time()
                 )
                 t.child_frame_id = f'{marker}_frozen'
@@ -55,8 +55,3 @@ class Mapper:
             except Exception:
                 self.node.get_logger().info('waiting for transform')
         return car_dict_list, track_frame, tracklen
-
-
-def main(args=None):
-    """Mapper Node."""
-    rclpy.init(args=args)
