@@ -42,14 +42,15 @@ class Mapper:
         track_frame = 'aruco_marker_4_frozen'
         tracklen = 0.22  # Meters
         for marker in markerframes:  # string in a list of strings
+            self.node.get_logger().info(f"marker frame is {marker}")
             car_dict = self.node.genCarInfo(marker, 0.22, 0.17, 0.41, False)
             car_dict_list.append(car_dict)
             transformFound = False
             while transformFound is not True:
                 try:
                     t: TransformStamped = self.tf_buffer.lookup_transform(
-                        'base',
                         marker,
+                        'base',
                         rclpy.time.Time(),
                         timeout=rclpy.duration.Duration(seconds=1)
                         
