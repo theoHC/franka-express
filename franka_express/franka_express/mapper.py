@@ -46,8 +46,14 @@ class Mapper:
             car_dict_list.append(car_dict)
             try:
                 t: TransformStamped = self.tf_buffer.lookup_transform(
-                    marker, 'base', rclpy.time.Time()
+                    marker,
+                    'base',
+                    rclpy.time.Time(),
+
                 )
+                self.node.get_logger(f'x_pos is {t.transform.translation.x}')
+                self.node.get_logger(f'y_pos is {t.transform.translation.y}')
+                self.node.get_logger(f'z_pos is {t.transform.translation.z}')
                 t.header.frame_id = 'base'
                 t.child_frame_id = f'{marker}_frozen'
                 self.tf_broadcaster.sendTransform(t)
