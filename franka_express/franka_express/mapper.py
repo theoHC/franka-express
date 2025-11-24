@@ -51,7 +51,7 @@ class Mapper:
                     t: TransformStamped = self.tf_buffer.lookup_transform(
                         marker,
                         'base',
-                        rclpy.time.Time(),
+                        self.node.get_clock().now(),
                         timeout=rclpy.duration.Duration(seconds=1)
                         
                     )
