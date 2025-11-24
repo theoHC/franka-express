@@ -2,7 +2,7 @@
 
 import rclpy
 from rclpy.node import Node
-
+from tf2_ros import LookupException, ConnectivityException, ExtrapolationException
 from tf2_ros.transform_broadcaster import (
     TransformBroadcaster,
     TransformStamped,
@@ -51,7 +51,7 @@ class Mapper:
                     t: TransformStamped = self.tf_buffer.lookup_transform(
                         marker,
                         'base',
-                        self.node.get_clock().now(),
+                        rclpy.time.Time(),
                         timeout=rclpy.duration.Duration(seconds=1)
                         
                     )
@@ -67,6 +67,6 @@ class Mapper:
                     self.tf_broadcaster.sendTransform(t)
                     transformFound = True
                     # self.node.get_logger().info(f'x pos {x}')
-                except Exception:
-                    self.node.get_logger().info('waiting for transform')
+                except (LookupException, ConnectivityException, ExtrapolationException) as e:
+                    self.node.get_logger().warn(f'TF wait: {e}')
         return car_dict_list, track_frame, tracklen
