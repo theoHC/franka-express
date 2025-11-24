@@ -51,7 +51,7 @@ class Mapper:
                         marker,
                         'base',
                         rclpy.time.Time(),
-                        timeout=rclpy.duration.Duration(seconds=5)
+                        timeout=rclpy.duration.Duration(seconds=1)
                         
                     )
                     self.node.get_logger(f'x_pos is {t.transform.translation.x}')
