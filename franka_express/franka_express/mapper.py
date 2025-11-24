@@ -48,8 +48,8 @@ class Mapper:
             while transformFound is not True:
                 try:
                     t: TransformStamped = self.tf_buffer.lookup_transform(
-                        'aruco_marker_4',
                         'base',
+                        marker,
                         rclpy.time.Time(),
                         timeout=rclpy.duration.Duration(seconds=1)
                         
