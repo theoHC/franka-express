@@ -49,11 +49,13 @@ class Mapper:
                     marker,
                     'base',
                     rclpy.time.Time(),
-
                 )
                 self.node.get_logger(f'x_pos is {t.transform.translation.x}')
                 self.node.get_logger(f'y_pos is {t.transform.translation.y}')
                 self.node.get_logger(f'z_pos is {t.transform.translation.z}')
+                self.node.get_logger(f'pitch is {t.transform.rotation.x}')
+                self.node.get_logger(f'roll is {t.transform.rotation.y}')
+                self.node.get_logger(f'yaw is {t.transform.rotation.z}')
                 t.header.frame_id = 'base'
                 t.header.stamp = self.node.get_clock().now().to_msg()
                 t.child_frame_id = f'{marker}_frozen'
