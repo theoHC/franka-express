@@ -69,7 +69,7 @@ class Railer:
             self.conductor.get_logger().info("Opening the gripper")
             # Grab the positions and orientations for baseFrameCarPoseST
             x = baseFrameCarPoseST.pose.position.x
-            y =baseFrameCarPoseST.pose.position.y
+            y = baseFrameCarPoseST.pose.position.y
             z = baseFrameCarPoseST.pose.position.z
             r = baseFrameCarPoseST.pose.orientation.x
             p = baseFrameCarPoseST.pose.orientation.y
@@ -85,16 +85,16 @@ class Railer:
             baseFrameCarPosePrePickup.orientation.w = w
 
             self.conductor.get_logger().info(
-                f"Planning path to above the train at {x, y, z} pos and {r, p, y} orientation")
+                f"Planning path to above the train at {x, y, baseFrameCarPosePrePickup.position.z} pos and {r, p, y, w} orientation")
             await self.interface.Planner.planPathToPoseMsg(baseFrameCarPosePrePickup, execImmediately=True)
             self.conductor.get_logger().info(f"Planning cartesian path z height at {baseFrameCarPoseST.pose.position.z}")
         
-            await self.interface.Planner.planCartesianPath([baseFrameCarPoseST.pose], execImmediately=True)
+            await self.interface.Planner.planCartesianPath([baseFrameCarPoseST.pose])
             self.conductor.get_logger().info("Moving gripper")
             await self.interface.Planner.operate_gripper_3(width=0.8, speed=0.1)
             self.conductor.get_logger().info("Planning path back to pre pickup")
             self.conductor.get_logger().info(f"Planning cartesian path z height is {baseFrameCarPosePrePickup.position.z}")
-            await self.interface.Planner.planCartesianPath([baseFrameCarPosePrePickup], execImmediately=True)
+            await self.interface.Planner.planCartesianPath([baseFrameCarPosePrePickup])
 
             # get the target spot of the car
             trackfraction = i / (len(cars) + 1)
