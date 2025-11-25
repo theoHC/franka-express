@@ -2,7 +2,7 @@ import os
 from moveit_configs_utils import MoveItConfigsBuilder
 from moveit_configs_utils.launches import generate_moveit_rviz_launch
 from launch.actions import IncludeLaunchDescription
-from launch.launch_description_sources import PythonLaunchDescriptionSource
+from launch.launch_description_sources import PythonLaunchDescriptionSource, AnyLaunchDescriptionSource
 from launch_ros.substitutions import FindPackageShare
 from launch_ros.actions import Node
 import launch_ros
@@ -52,6 +52,12 @@ def generate_launch_description():
                 'marker_ids': [6, 8],
             }]
         ))
+    handeye_launch = os.path.join(pkgPath, 'launch', 'publish_calibration.launch.xml')
+    description.add_action(
+        IncludeLaunchDescription(
+            AnyLaunchDescriptionSource(handeye_launch)
+        )
+    )
     # description.add_action(
     #     IncludeLaunchDescription(
     #             PythonLaunchDescriptionSource(aruco_launch),
