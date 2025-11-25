@@ -38,9 +38,10 @@ class Conductor(Node):
             vel_factor=0.06,
             max_cart_speed=0.2,
         )
-        self.marker_frames = ['aruco_marker_6', 'aruco_marker_8']
+        self.marker_frames = ['aruco_marker_8', 'aruco_marker_6']
         self.callback = MutuallyExclusiveCallbackGroup()
-
+        self.get_logger().info("Clearing scene")
+        self.interface.scene.RemoveScene()
         self.tf_buffer = tf2_ros.Buffer()
 
         self.tf_listener = tf2_ros.TransformListener(self.tf_buffer, self)
