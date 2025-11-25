@@ -32,12 +32,6 @@ class Railer:
         tracklen: length of track in meters
 
         """
-        # Load planning scene for the table
-        self.conductor.declare_parameter('scene', '')
-        self.scene_file = (
-            self.conductor.get_parameter('scene').get_parameter_value().string_value
-        )
-        self.interface.scene.LoadScene(scene=self.scene_file)
         # Get the transform from the track to the base
 
         # For loop over the cars
@@ -59,9 +53,9 @@ class Railer:
                 self.conductor.tf_buffer.transform(carPickupPose, 'base')
             )
             self.interface.scene.AddBox(
-                carPickupPose.pose.position.x,
-                carPickupPose.pose.position.y,
-                carPickupPose.pose.position.z,
+                baseFrameCarPoseST.pose.position.x,
+                baseFrameCarPoseST.pose.position.y,
+                baseFrameCarPoseST.pose.position.z,
                 car['length'],  # Length
                 0.03,  # Width
                 car['height'],  # Height

@@ -49,7 +49,7 @@ def generate_launch_description():
                 'camera_info_topic': '/camera/camera/color/camera_info',
                 'camera_frame': 'camera_color_optical_frame',
                 'publish_tf': True,
-                'marker_ids': [4, 6],
+                'marker_ids': [6, 8],
             }]
         ))
     # description.add_action(

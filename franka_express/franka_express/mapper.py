@@ -35,6 +35,13 @@ class Mapper:
         Float length of track
 
         """
+        # Load planning scene for the table
+        self.node.declare_parameter('scene', '')
+        self.scene_file = (
+            self.node.get_parameter('scene').get_parameter_value().string_value
+        )
+        
+        self.interface.scene.LoadScene(scene=self.scene_file)
         # Testing
         # Command robot to move where it can see the entire scene
         # self.interface.planPathToPose()  # Need location
@@ -63,7 +70,7 @@ class Mapper:
                         'fer_link0',
                         marker,
                         rclpy.time.Time(),
-                        timeout=rclpy.duration.Duration(seconds=1)
+                        # timeout=rclpy.duration.Duration(seconds=1)
                     )
 
                     self.node.get_logger().info(f'x_pos is {t.transform.translation.x}')
@@ -75,7 +82,6 @@ class Mapper:
                     t.header.frame_id = 'base'
                     t.header.stamp = self.node.get_clock().now().to_msg()
                     t.child_frame_id = f'{marker}_frozen'
-                    print(t)
                     # marker_translation_list_x.append(t.transform.translation.x)
                     # marker_translation_list_y.append(t.transform.translation.y)
                     # marker_translation_list_z.append(t.transform.translation.z)
