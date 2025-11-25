@@ -4,7 +4,7 @@ parameters:
   robot_base_frame: base
   robot_effector_frame: fer_hand_tcp
   tracking_base_frame: camera_color_optical_frame
-  tracking_marker_frame: aruco_marker_0
+  tracking_marker_frame: fer_hand_tcp
   freehand_robot_movement: true
   move_group_namespace: /
   move_group: manipulator

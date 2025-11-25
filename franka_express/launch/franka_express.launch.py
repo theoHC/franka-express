@@ -21,13 +21,13 @@ def generate_launch_description():
 
     yamlPath = os.path.join(pkgPath, 'config/planning_scene.yaml')
 
-    # description.add_action(
-    #     Node(
-    #         package='franka_express',
-    #         executable='trainhandler',
-    #         parameters=[yamlPath, {'scene': yamlPath}],
-    #     )
-    # )
+    description.add_action(
+        Node(
+            package='franka_express',
+            executable='trainhandler',
+            parameters=[yamlPath, {'scene': yamlPath}],
+        )
+    )
 
     # description.add_action(
     #     Node(
@@ -35,24 +35,31 @@ def generate_launch_description():
     #         executable='aruco_node',
     #     )
     # )
-
+    # aruco_pkg = FindPackageShare('aruco_tracker').find('aruco_tracker')
+    # aruco_launch = os.path.join(aruco_pkg, 'launch', 'aruco.launch.py')
     description.add_action(
-    Node(
-        package='aruco_tracker',
-        executable='aruco_node',
-        name='aruco_node',
-        parameters=[{
-            'marker_size': 0.036,
-            'aruco_dictionary_id': 'DICT_4X4_1000',
-            'image_topic': '/camera/camera/color/image_raw',
-            'camera_info_topic': '/camera/camera/color/camera_info',
-            'camera_frame': 'camera_color_optical_frame',
-            'publish_tf': True,
-            'marker_ids': [4, 6],
-        }]
-    )
-)
+        Node(
+            package='aruco_tracker',
+            executable='aruco_node',
+            name='aruco_node',
+            parameters=[{
+                'marker_size': 0.036,
+                'aruco_dictionary_id': 'DICT_4X4_1000',
+                'image_topic': '/camera/camera/color/image_raw',
+                'camera_info_topic': '/camera/camera/color/camera_info',
+                'camera_frame': 'camera_color_optical_frame',
+                'publish_tf': True,
+                'marker_ids': [4, 6],
+            }]
+        ))
+    # description.add_action(
+    #     IncludeLaunchDescription(
+    #             PythonLaunchDescriptionSource(aruco_launch),
+    #             launch_arguments={
+    #                 'ros_args': '--ros-args --log-level WARN',
 
+    #             }.items()
+    #         ))
 
     realsense_pkg = FindPackageShare('realsense2_camera').find('realsense2_camera')
     realsense_launch = os.path.join(realsense_pkg, 'launch', 'rs_launch.py')
@@ -61,7 +68,8 @@ def generate_launch_description():
         IncludeLaunchDescription(
             PythonLaunchDescriptionSource(realsense_launch),
             launch_arguments={
-                'ros_args': '--ros-args --log-level WARN'
+                'ros_args': '--ros-args --log-level WARN',
+
             }.items()
         )
     )

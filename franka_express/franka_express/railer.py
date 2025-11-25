@@ -46,10 +46,11 @@ class Railer:
             self.conductor.get_logger().info(f"car dict is {car}")
             carPickupPose = PoseStamped()
             carPickupPose.header.frame_id = car['frame']
-            carPickupPose.pose.position.z = car['grabHeight'] - (car['height'])
+            carPickupPose.pose.position.z = car['grabHeight']  # - (car['height'])
             carPickupPose.pose.orientation = Quaternion(
                 x=1.0, y=0.0, z=0.0, w=0.0
             )
+            self.conductor.get_logger().info(f"car pickup z is {carPickupPose.pose.position.z}")
             # Add each car as a box in the planning scene
             
             self.conductor.get_logger().info(f"car info is {carPickupPose}")
@@ -61,26 +62,29 @@ class Railer:
                 carPickupPose.pose.position.x,
                 carPickupPose.pose.position.y,
                 carPickupPose.pose.position.z,
-                0.1,  # Length
-                0.1,  # Width
+                car['length'],  # Length
+                0.03,  # Width
                 car['height'],  # Height
                 car['frame']
             )
+            # self.interface.scene.Attach(car['frame'])
             self.conductor.get_logger().info(f'baseFrame is {baseFrameCarPoseST}')
 
             await self.interface.Planner.open_gripper()
+            self.conductor.get_logger().info("Opening the gripper")
 
             baseFrameCarPosePrePickup = baseFrameCarPoseST
-            baseFrameCarPosePrePickup.pose.position.z = (
-                baseFrameCarPoseST.pose.position.z
-            )
+            baseFrameCarPosePrePickup.pose.position.z += 0.2
 
+            self.conductor.get_logger().info("Planning path to above the train")
             await self.interface.Planner.planPathToPoseMsg(baseFrameCarPosePrePickup)
-
-            await self.interface.Planner.planPathToPoseMsg(baseFrameCarPoseST)
-
-            await self.interface.Planner.operate_gripper_3(width=0.8, speed=0.3)
-
+            self.conductor.get_logger().info(f"Planning cartesian path z height is {baseFrameCarPosePrePickup.pose.position.z}")
+            self.conductor.get_logger().info(f"Planning path to z height {baseFrameCarPoseST.pose.position.z}")
+            await self.interface.Planner.planCartesianPath([baseFrameCarPoseST.pose])
+            self.conductor.get_logger().info("Moving gripper")
+            await self.interface.Planner.operate_gripper_3(width=0.8, speed=0.1)
+            self.conductor.get_logger().info("Planning path back to pre pickup")
+            self.conductor.get_logger().info(f"Planning cartesian path z height is {baseFrameCarPosePrePickup.pose.position.z}")
             await self.interface.Planner.planPathToPoseMsg(baseFrameCarPosePrePickup)
 
             # get the target spot of the car
@@ -95,7 +99,7 @@ class Railer:
             trackOffsetPose.pose.orientation = Quaternion(
                 x=1.0, y=0.0, z=0.0, w=0.0
             )
-
+            self.conductor.get_logger().info("Moving to track pose")
             baseFrameTrackPoseST: PoseStamped = (
                 self.conductor.tf_buffer.transform(trackOffsetPose, 'base')
             )
