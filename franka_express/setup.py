@@ -36,6 +36,7 @@ setup(
         'console_scripts': [
             'trainhandler = franka_express.conductor:main',
             'camera = franka_express.camera:main',
+             'record = franka_express.record:main',
         ],
     },
 )
