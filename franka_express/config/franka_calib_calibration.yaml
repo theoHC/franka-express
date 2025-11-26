@@ -4,17 +4,17 @@ parameters:
   robot_base_frame: base
   robot_effector_frame: fer_hand_tcp
   tracking_base_frame: camera_color_optical_frame
-  tracking_marker_frame: aruco_marker_0
+  tracking_marker_frame: fer_hand_tcp
   freehand_robot_movement: true
   move_group_namespace: /
   move_group: manipulator
 transform:
   translation:
-    x: 0.051270154562319994
-    y: 0.027646185285742152
-    z: -0.04469970352296808
+    x: 0.0558109307944704
+    y: 0.0310522023572439
+    z: -0.03266466909925056
   rotation:
-    x: -0.015441995622696146
-    y: 0.0067545804487243455
-    z: -0.7073197316480891
-    w: 0.7066928028750722
+    x: -0.010152181472387656
+    y: 0.007350101021718847
+    z: -0.705103980097688
+    w: 0.7089931498094474

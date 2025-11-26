@@ -2,7 +2,7 @@ import os
 from moveit_configs_utils import MoveItConfigsBuilder
 from moveit_configs_utils.launches import generate_moveit_rviz_launch
 from launch.actions import IncludeLaunchDescription
-from launch.launch_description_sources import PythonLaunchDescriptionSource
+from launch.launch_description_sources import PythonLaunchDescriptionSource, AnyLaunchDescriptionSource
 from launch_ros.substitutions import FindPackageShare
 from launch_ros.actions import Node
 import launch_ros
@@ -21,33 +21,74 @@ def generate_launch_description():
 
     yamlPath = os.path.join(pkgPath, 'config/planning_scene.yaml')
 
-    # description.add_action(
-    #     Node(
-    #         package='franka_express',
-    #         executable='trainhandler',
-    #         parameters=[yamlPath, {'scene': yamlPath}],
-    #     )
-    # )
-
-    # publish the transforms from calibration
     description.add_action(
         Node(
-            package='easy_handeye2',
-            executable='handeye_publisher',
+            package='franka_express',
+            executable='trainhandler',
+            parameters=[yamlPath, {'scene': yamlPath}],
         )
     )
 
-    # realsense_pkg = FindPackageShare('realsense2_camera').find('realsense2_camera')
-    # realsense_launch = os.path.join(realsense_pkg, 'launch', 'rs_launch.py')
-
     # description.add_action(
-    #     IncludeLaunchDescription(
-    #         PythonLaunchDescriptionSource(realsense_launch),
-    #         launch_arguments={
-    #             'ros_args': '--ros-args --log-level WARN'
-    #         }.items()
+    #     Node(
+    #         package='aruco_tracker',
+    #         executable='aruco_node',
     #     )
     # )
+    # aruco_pkg = FindPackageShare('aruco_tracker').find('aruco_tracker')
+    # aruco_launch = os.path.join(aruco_pkg, 'launch', 'aruco.launch.py')
+    description.add_action(
+        Node(
+            package='aruco_tracker',
+            executable='aruco_node',
+            name='aruco_node',
+            parameters=[{
+                'marker_size': 0.036,
+                'aruco_dictionary_id': 'DICT_4X4_1000',
+                'image_topic': '/camera/camera/color/image_raw',
+                'camera_info_topic': '/camera/camera/color/camera_info',
+                'camera_frame': 'camera_color_optical_frame',
+                'publish_tf': True,
+                'marker_ids': [6, 8],
+            }]
+        ))
+    handeye_launch = os.path.join(pkgPath, 'launch', 'publish_calibration.launch.xml')
+    description.add_action(
+        IncludeLaunchDescription(
+            AnyLaunchDescriptionSource(handeye_launch)
+        )
+    )
+    # description.add_action(
+    #     IncludeLaunchDescription(
+    #             PythonLaunchDescriptionSource(aruco_launch),
+    #             launch_arguments={
+    #                 'ros_args': '--ros-args --log-level WARN',
+
+    #             }.items()
+    #         ))
+
+    realsense_pkg = FindPackageShare('realsense2_camera').find('realsense2_camera')
+    realsense_launch = os.path.join(realsense_pkg, 'launch', 'rs_launch.py')
+
+    description.add_action(
+        IncludeLaunchDescription(
+            PythonLaunchDescriptionSource(realsense_launch),
+            launch_arguments={
+                'ros_args': '--ros-args --log-level WARN',
+
+            }.items()
+        )
+    )
+
+
+    # # publish the transforms from calibration
+    # description.add_action(
+    #     Node(
+    #         package='easy_handeye2',
+    #         executable='handeye_publisher',
+    #     )
+    # )
+
 
 
     return description
