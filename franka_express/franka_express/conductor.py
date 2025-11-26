@@ -20,6 +20,7 @@ from tf2_ros import (
 from franka_express import mapper, railer
 
 from std_srvs.srv import Empty
+from std_srvs.srv import Trigger
 
 
 class Conductor(Node):
@@ -46,16 +47,26 @@ class Conductor(Node):
         self.tf_listener = tf2_ros.TransformListener(self.tf_buffer, self)
         self.create_service(Empty, '/choochoo', self.doTrainStuff)
 
+        # Create service for cleaning the scene
+        self.clean_client = self.create_client(Trigger, "/clean_scene")
+
         self.mapper = mapper.Mapper(self, self.interface)
         self.railer = railer.Railer(self, self.interface)
 
-        self.delay_clearing = self.create_timer(4.0, self.clear_scene)
-
+        self.delay_clearing = self.create_timer(5.0, self.clear_scene)
+        # self.set_scene = self.create_timer(4.0, self.load_scene)
+    # Citation CHAT GPT
     def clear_scene(self):
         '''Clears the scene after a delay.'''
-        self.get_logger().info("Clearing scene")
-        self.interface.scene.RemoveScene()
+        self.clean_client.call_async(Trigger.Request())
+        # END CITATION
         self.delay_clearing.cancel()
+
+    # def load_scene(self):
+    #     '''Calls the load scene function from planningscene.'''
+    #     self.interface.scene.LoadScene()
+    #     self.set_scene.cancel()
+
 
     async def doTrainStuff(self, request, response):
         """Do all the train stuff."""

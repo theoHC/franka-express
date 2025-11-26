@@ -80,6 +80,7 @@ class Railer:
             qz = baseFrameCarPoseST.pose.orientation.z
             qw = baseFrameCarPoseST.pose.orientation.w
 
+            # Citation Han
             # Begin appklying rotation: rotate along z axis for 180 degrees.
             from scipy.spatial.transform import Rotation as R
             # Original quaternion
@@ -90,7 +91,7 @@ class Railer:
             new_rot = rot180 * orig
             # Extract new quaternion
             qx, qy, qz, qw = new_rot.as_quat()
-            # End
+            # End Citation
 
             baseFrameCarPosePrePickup = Pose()
             baseFrameCarPosePrePickup.position.x = x
