@@ -57,15 +57,15 @@ class Railer:
                 self.conductor.tf_buffer.transform(carPickupPose, 'base')
             )
             self.conductor.get_logger().info(f"baseFrameCarPoseST is {baseFrameCarPoseST.pose}")
-            # self.interface.scene.AddBox(
-            #     baseFrameCarPoseST.pose.position.x,
-            #     baseFrameCarPoseST.pose.position.y,
-            #     baseFrameCarPoseST.pose.position.z,
-            #     car['length'],  # Length
-            #     0.03,  # Width
-            #     car['height'],  # Height
-            #     car['frame']
-            # )
+            self.interface.scene.AddBox(
+                baseFrameCarPoseST.pose.position.x,
+                baseFrameCarPoseST.pose.position.y,
+                baseFrameCarPoseST.pose.position.z,
+                car['length'],  # Length
+                0.03,  # Width
+                car['height'],  # Height
+                car['frame']
+            )
             # self.interface.scene.Attach(car['frame'])
             self.conductor.get_logger().info(f'baseFrame is {baseFrameCarPoseST}')
 
@@ -79,6 +79,19 @@ class Railer:
             qy = baseFrameCarPoseST.pose.orientation.y
             qz = baseFrameCarPoseST.pose.orientation.z
             qw = baseFrameCarPoseST.pose.orientation.w
+
+            # Begin appklying rotation: rotate along z axis for 180 degrees.
+            from scipy.spatial.transform import Rotation as R
+            # Original quaternion
+            orig = R.from_quat([qx, qy, qz, qw])
+            # Rotation of +180 deg (pi rad) around Z
+            rot180 = R.from_euler('z', 180, degrees=True)
+            # Compose: new = rot180 ∘ orig
+            new_rot = rot180 * orig
+            # Extract new quaternion
+            qx, qy, qz, qw = new_rot.as_quat()
+            # End
+
             baseFrameCarPosePrePickup = Pose()
             baseFrameCarPosePrePickup.position.x = x
             baseFrameCarPosePrePickup.position.y = y

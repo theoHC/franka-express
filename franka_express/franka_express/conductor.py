@@ -40,8 +40,7 @@ class Conductor(Node):
         )
         self.marker_frames = ['aruco_marker_8', 'aruco_marker_6']
         self.callback = MutuallyExclusiveCallbackGroup()
-        self.get_logger().info("Clearing scene")
-        self.interface.scene.RemoveScene()
+
         self.tf_buffer = tf2_ros.Buffer()
 
         self.tf_listener = tf2_ros.TransformListener(self.tf_buffer, self)
@@ -49,6 +48,14 @@ class Conductor(Node):
 
         self.mapper = mapper.Mapper(self, self.interface)
         self.railer = railer.Railer(self, self.interface)
+
+        self.delay_clearing = self.create_timer(4.0, self.clear_scene)
+
+    def clear_scene(self):
+        '''Clears the scene after a delay.'''
+        self.get_logger().info("Clearing scene")
+        self.interface.scene.RemoveScene()
+        self.delay_clearing.cancel()
 
     async def doTrainStuff(self, request, response):
         """Do all the train stuff."""

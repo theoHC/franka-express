@@ -21,7 +21,7 @@ class Mapper:
         self.tf_broadcaster = TransformBroadcaster(node)
         # Load planning scene for the table
         self.node.declare_parameter('scene', '')
-        self.delay_scene = self.node.create_timer(3.0, self.set_scene)
+        self.delay_scene = self.node.create_timer(6.0, self.set_scene)
 
     def set_scene(self):
         '''Delays creating the initial planning scene.'''
