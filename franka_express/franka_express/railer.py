@@ -41,9 +41,13 @@ class Railer:
             carPickupPose = PoseStamped()
             carPickupPose.header.frame_id = car['frame']
             carPickupPose.pose.position.z = car['grabHeight']  # - (car['height'])
+            carPickupPose.pose.position.x = 0.0
+            carPickupPose.pose.position.y = 0.0
             carPickupPose.pose.orientation = Quaternion(
                 x=1.0, y=0.0, z=0.0, w=0.0
             )
+            self.conductor.get_logger().info(
+                f"Planning path to above the train at {carPickupPose.pose.position.x, carPickupPose.pose.position.y, carPickupPose.pose.position.z} pos and {carPickupPose.pose.orientation.x, carPickupPose.pose.orientation.y, carPickupPose.pose.orientation.z, carPickupPose.pose.orientation.w} orientation")
             self.conductor.get_logger().info(f"car pickup z is {carPickupPose.pose.position.z}")
             # Add each car as a box in the planning scene
             
@@ -53,15 +57,15 @@ class Railer:
                 self.conductor.tf_buffer.transform(carPickupPose, 'base')
             )
             self.conductor.get_logger().info(f"baseFrameCarPoseST is {baseFrameCarPoseST.pose}")
-            self.interface.scene.AddBox(
-                baseFrameCarPoseST.pose.position.x,
-                baseFrameCarPoseST.pose.position.y,
-                baseFrameCarPoseST.pose.position.z,
-                car['length'],  # Length
-                0.03,  # Width
-                car['height'],  # Height
-                car['frame']
-            )
+            # self.interface.scene.AddBox(
+            #     baseFrameCarPoseST.pose.position.x,
+            #     baseFrameCarPoseST.pose.position.y,
+            #     baseFrameCarPoseST.pose.position.z,
+            #     car['length'],  # Length
+            #     0.03,  # Width
+            #     car['height'],  # Height
+            #     car['frame']
+            # )
             # self.interface.scene.Attach(car['frame'])
             self.conductor.get_logger().info(f'baseFrame is {baseFrameCarPoseST}')
 
@@ -71,21 +75,21 @@ class Railer:
             x = baseFrameCarPoseST.pose.position.x
             y = baseFrameCarPoseST.pose.position.y
             z = baseFrameCarPoseST.pose.position.z
-            r = baseFrameCarPoseST.pose.orientation.x
-            p = baseFrameCarPoseST.pose.orientation.y
-            y = baseFrameCarPoseST.pose.orientation.z
-            w = baseFrameCarPoseST.pose.orientation.w
+            qx = baseFrameCarPoseST.pose.orientation.x
+            qy = baseFrameCarPoseST.pose.orientation.y
+            qz = baseFrameCarPoseST.pose.orientation.z
+            qw = baseFrameCarPoseST.pose.orientation.w
             baseFrameCarPosePrePickup = Pose()
             baseFrameCarPosePrePickup.position.x = x
             baseFrameCarPosePrePickup.position.y = y
             baseFrameCarPosePrePickup.position.z = z + 0.2
-            baseFrameCarPosePrePickup.orientation.x = r
-            baseFrameCarPosePrePickup.orientation.y = p
-            baseFrameCarPosePrePickup.orientation.z = y
-            baseFrameCarPosePrePickup.orientation.w = w
-
+            baseFrameCarPosePrePickup.orientation.x = qx
+            baseFrameCarPosePrePickup.orientation.y = qy
+            baseFrameCarPosePrePickup.orientation.z = qz
+            baseFrameCarPosePrePickup.orientation.w = qw
             self.conductor.get_logger().info(
-                f"Planning path to above the train at {x, y, baseFrameCarPosePrePickup.position.z} pos and {r, p, y, w} orientation")
+                f"baseFrameCarPoseST at x: \n{baseFrameCarPoseST.pose.position.x}")
+
             await self.interface.Planner.planPathToPoseMsg(baseFrameCarPosePrePickup, execImmediately=True)
             self.conductor.get_logger().info(f"Planning cartesian path z height at {baseFrameCarPoseST.pose.position.z}")
         
@@ -94,7 +98,7 @@ class Railer:
             await self.interface.Planner.operate_gripper_3(width=0.8, speed=0.1)
             self.conductor.get_logger().info("Planning path back to pre pickup")
             self.conductor.get_logger().info(f"Planning cartesian path z height is {baseFrameCarPosePrePickup.position.z}")
-            await self.interface.Planner.planCartesianPath([baseFrameCarPosePrePickup])
+            await self.interface.Planner.planPathToPoseMsg(baseFrameCarPosePrePickup)
 
             # get the target spot of the car
             trackfraction = i / (len(cars) + 1)

@@ -21,11 +21,16 @@ class Mapper:
         self.tf_broadcaster = TransformBroadcaster(node)
         # Load planning scene for the table
         self.node.declare_parameter('scene', '')
+        self.delay_scene = self.node.create_timer(3.0, self.set_scene)
+
+    def set_scene(self):
+        '''Delays creating the initial planning scene.'''
         self.scene_file = (
             self.node.get_parameter('scene').get_parameter_value().string_value
         )
-        
+        self.node.get_logger().info("Setting planning scene")
         self.interface.scene.LoadScene(scene=self.scene_file)
+        self.delay_scene.cancel()
 
     async def arucomap(self, markerframes):
         """
