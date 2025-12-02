@@ -49,3 +49,20 @@ qtcreator-*
 
 # Catkin custom files
 CATKIN_IGNORE
+
+*.png
+*.jpg
+*.jpeg
+*.mcap
+*.bag
+*.zip
+images/
+datasets/
+old/
+yolo_dataset/
+yolo_obb_dataset/
+track/
+trains/
+train_data.zip
+yolo_obb_dataset.zip
+

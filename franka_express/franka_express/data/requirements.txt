@@ -1,0 +1,25 @@
+# PyTorch
+torch>=2.0
+torchvision>=0.15
+
+# Image handling
+numpy>=1.25
+opencv-python>=4.8
+Pillow>=10.0
+
+# YAML
+PyYAML>=6.0
+
+# Transformers & Grounding DINO
+transformers>=4.40
+sentencepiece>=0.1.99
+tokenizers>=0.13.3
+
+# SAM2
+timm>=0.9.0
+scipy>=1.11.2
+matplotlib>=3.8.1
+
+torchtext>=0.15.2
+
+tqdm>=4.66.1
