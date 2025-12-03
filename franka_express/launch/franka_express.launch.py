@@ -77,7 +77,7 @@ def generate_launch_description():
                 'ros_args': '--ros-args --log-level WARN',
             }.items()
         )
-    )
+    )#align_depth.enable <- if we need the realsense itself to align frames in time
 
 
     # # publish the transforms from calibration
