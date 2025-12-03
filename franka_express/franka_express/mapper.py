@@ -1,7 +1,8 @@
 """Handle mapping stage."""
-
+from enum import Enum
 import rclpy
 from rclpy.node import Node
+from rclpy.callback_groups import MutuallyExclusiveCallbackGroup
 from tf2_ros import LookupException, ConnectivityException, ExtrapolationException
 from tf2_ros.transform_broadcaster import (
     TransformBroadcaster,
@@ -15,7 +16,11 @@ import os
 from pathlib import Path
 from ultralytics import YOLO
 from sensor_msgs.msg import Image
+from message_filters import TimeSynchronizer, Subscriber
 
+class MapState(Enum):
+    Idle = 1
+    Scan = 2
 
 class Mapper:
     """Object for determining contents and arrangement of scene."""
@@ -26,15 +31,44 @@ class Mapper:
         self.interface = interface
         self.tf_buffer = self.node.tf_buffer
         self.tf_broadcaster = TransformBroadcaster(node)
+        self.callback = MutuallyExclusiveCallbackGroup()
         # Load planning scene for the table
         self.node.declare_parameter('scene', '')
         self.delay_scene = self.node.create_timer(6.0, self.set_scene)
 
         self.detecting_trains = False # Set to true when we want to use the image pipeline
+        self.train_cars_dict = {} # What will be sent to railer
         self.results_for_averaging = []
         # Declare a ROS parameter for confidence threshold
         self.node.declare_parameter('confidence', 0.3)  # default 0.3
         self.confidence = self.node.get_parameter('confidence').get_parameter_value().double_value
+
+        # self.node.create_subscription(
+        #     Image,
+        #     '/camera/camera/color/image_raw',
+        #     self.image_callback,
+        #     10
+        # )
+        # Create subs that will be piped into TimeSync
+        self.depth_sub = Subscriber(
+            node,
+            Image,
+            '/camera/camera/depth/image_rect_raw',
+        )
+        self.image_sub = Subscriber(
+            node,
+            Image,
+            '/camera/camera/color/image_raw',
+        )
+        self.color_sub = Subscriber(
+            node,
+            Image,
+            '/camera/camera/color/camera_info',
+        )
+        # Sync the topics
+        ts = TimeSynchronizer([self.depth_sub, self.image_sub, self.color_sub], 10) # queue size
+        ts.registerCallback(self.scan_scene)
+
 
     def set_scene(self):
         '''Delays creating the initial planning scene.'''
@@ -65,17 +99,9 @@ class Mapper:
         # self.interface.planPathToPose()  # Need location
         # Aruco marker 6 is the track and 4 is the car
         car_dict_list = []
+        
         tracklen = 0.22  # Meters
-        # marker_translation_dict = {}
-        # marker_rotation_dict = {}
-        # marker_translation_list_x = []
-        # marker_translation_list_y = []
-        # marker_translation_list_z = []
-        # marker_rotation_list_x = []
-        # marker_rotation_list_y = []
-        # marker_rotation_list_z = []
-        # marker_rotation_list_w = []
-        # count = 0
+
         for marker in markerframes:  # string in a list of strings
             track_frame = f'{markerframes[-1]}_frozen'
             self.node.get_logger().info(f'track frame is {track_frame}')
@@ -102,38 +128,12 @@ class Mapper:
                     t.header.frame_id = 'base'
                     t.header.stamp = self.node.get_clock().now().to_msg()
                     t.child_frame_id = f'{marker}_frozen'
-                    # marker_translation_list_x.append(t.transform.translation.x)
-                    # marker_translation_list_y.append(t.transform.translation.y)
-                    # marker_translation_list_z.append(t.transform.translation.z)
-                    # marker_rotation_list_x.append(t.transform.rotation.x)
-                    # marker_rotation_list_y.append(t.transform.rotation.y)
-                    # marker_rotation_list_z.append(t.transform.rotation.z)
-                    # marker_rotation_list_w.append(t.transform.rotation.w)
 
                     # count += 1
                     self.tf_broadcaster.sendTransform(t)
                     transformFound = True
                 except (LookupException, ConnectivityException, ExtrapolationException) as e:
                     self.node.get_logger().warn(f'TF wait: {e}')
-                # marker_translation_dict['x'] = marker_translation_list_x
-                # marker_translation_dict['y'] = marker_translation_list_y
-                # marker_translation_dict['z'] = marker_translation_list_z
-                # marker_rotation_dict['x'] = marker_rotation_list_x
-                # marker_rotation_dict['y'] = marker_rotation_list_y
-                # marker_rotation_dict['z'] = marker_rotation_list_z
-                # marker_rotation_dict['w'] = marker_rotation_list_w
-                # tf = TransformStamped()
-                # tf.header.stamp = self.node.get_clock().now().to_msg()
-                # tf.child_frame_id = f'{marker}_frozen'
-                # tf.header.frame_id = 'base'
-
-                # tf.transform.translation.x = np.mean(marker_translation_list_x)
-                # tf.transform.translation.y = np.mean(marker_translation_list_y)
-                # tf.transform.translation.z = np.mean(marker_translation_list_z)
-                # tf.transform.rotation.x = np.mean(marker_rotation_list_x)
-                # tf.transform.rotation.y =np.mean(marker_rotation_list_y)
-                # tf.transform.rotation.z =np.mean(marker_rotation_list_z)
-                # tf.transform.rotation.w =float(np.mean(marker_rotation_list_w))
 
                 # self.tf_broadcaster.sendTransform(tf)
         return car_dict_list, track_frame, tracklen
@@ -222,18 +222,36 @@ class Mapper:
         # Andnet working on this
         pass
 
-    def scan_scene(self):
-        self.detecting_trains = True
-        # Subscribe to camera topic
-        self.node.create_subscription(
-            Image,
-            '/camera/camera/color/image_raw',
-            self.image_callback,
-            10
-        )
-        while len(self.results_for_averaging) < 50:
-            rclpy.spin_once(self.node)
-        self.tf_averager(self.results_for_averaging)
+    def scan_scene(self, depth, image, rgb):
+        # self.detecting_trains = True
+
+        
+        # while len(self.results_for_averaging) < 50:
+        #     rclpy.spin_once(self.node)
+        # self.tf_averager(self.results_for_averaging)
+        try:
+            cv_img_rgb = self.bridge.imgmsg_to_cv2(rgb, desired_encoding="bgr8")
+            cv_img_depth = self.bridge.imgmsg_to_cv2(depth, desired_encoding="passthrough")
+
+            # train_results = self.train_detector(cv_img)
+            results = self.model(cv_img_rgb, conf=self.confidence, verbose=False)
+            annotated_frame = results[0].plot()
+            Id_list = results[0].obb.cls # Ids of the cars in the image
+            print(f'id list is {Id_list}')
+            # for result in train_results:
+            #     centerx, centery = self.center_from_bounding_box(result[1:])
+            #     # Center Z can be gotten from a yaml file that has hard info on all the trains
+            #     train_car_id = train_results[0]
+                # Need to get the pose orientation next, idk how the depth plays into this. Theo and I can figure it out
+
+            # track_results = self.track_detector(cv_img)
+            # track_annotated_frame = track_results[0].plot()
+            # annotated_frame = np.concatenate([train_annotated_frame,track_annotated_frame],axis=0) # I think
+            cv.imshow("Train Detector", annotated_frame.plot())
+            cv.waitKey(1)
+            
+        except Exception as e:
+            self.get_logger().error(f"Error processing frame: {e}")
         self.detecting_trains = False
 
     def scan_train(self):
@@ -261,7 +279,6 @@ class Mapper:
         :param msg: image from the cv2 pipeline
         Gets all the trains in the image and outputs a dict of train classes and transforms
         '''
-        self.train_cars_dict = {}
         try:
             cv_img = self.bridge.imgmsg_to_cv2(msg, desired_encoding="bgr8")
             train_results = self.train_detector(cv_img)

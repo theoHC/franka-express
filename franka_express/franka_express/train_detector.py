@@ -43,6 +43,7 @@ class TrainDetector(Node):
             # Draw Bounding Boxes
             annotated_frame = results[0].plot()
             Id_list = results[0].obb.cls # Ids of the cars in the image
+            
 
             print(f'result is {Id_list[0]}')
             # print(f'annotated frame: {annotated_frame}')
@@ -54,6 +55,7 @@ class TrainDetector(Node):
 
             u = int(corners[:,0].mean())  # average x of 4 corners
             v = int(corners[:,1].mean())  # average y of 4 corners
+
             # print(f'center x: {u}, and center y: {v}')
             depth = self.bridge.imgmsg_to_cv2(msg, desired_encoding='passthrough')
             # d_raw = depth[v, u]
