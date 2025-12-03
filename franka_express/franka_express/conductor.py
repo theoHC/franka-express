@@ -40,12 +40,12 @@ class Conductor(Node):
             max_cart_speed=0.2,
         )
         self.marker_frames = ['aruco_marker_8', 'aruco_marker_6']
-        self.callback = MutuallyExclusiveCallbackGroup()
+        self.cbgroup = MutuallyExclusiveCallbackGroup()
 
         self.tf_buffer = tf2_ros.Buffer()
 
         self.tf_listener = tf2_ros.TransformListener(self.tf_buffer, self)
-        self.create_service(Empty, '/choochoo', self.doTrainStuff, callback=self.callback)
+        self.create_service(Empty, '/choochoo', self.doTrainStuff, callback_group=self.cbgroup)
 
         # Create service for cleaning the scene
         self.clean_client = self.create_client(Trigger, "/clean_scene")

@@ -31,7 +31,7 @@ class Mapper:
         self.interface = interface
         self.tf_buffer = self.node.tf_buffer
         self.tf_broadcaster = TransformBroadcaster(node)
-        self.callback = MutuallyExclusiveCallbackGroup()
+        # self.callback = MutuallyExclusiveCallbackGroup()
         # Load planning scene for the table
         self.node.declare_parameter('scene', '')
         self.delay_scene = self.node.create_timer(6.0, self.set_scene)
