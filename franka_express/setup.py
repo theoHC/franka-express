@@ -8,6 +8,12 @@ setup(
     name=package_name,
     version='0.0.0',
     packages=find_packages(exclude=['test']),
+
+
+    package_data={
+        'franka_express': ['models/*.pt'],
+    },
+
     data_files=[
         (
             'share/ament_index/resource_index/packages',
@@ -35,8 +41,7 @@ setup(
     entry_points={
         'console_scripts': [
             'trainhandler = franka_express.conductor:main',
-            'camera = franka_express.camera:main',
-             'record = franka_express.record:main',
+             'traindetector = franka_express.train_detector:main'
         ],
     },
 )
