@@ -16,7 +16,7 @@ import os
 from pathlib import Path
 from ultralytics import YOLO
 from sensor_msgs.msg import Image, CameraInfo
-from message_filters import TimeSynchronizer, Subscriber
+from message_filters import TimeSynchronizer, ApproximateTimeSynchronizer, Subscriber
 
 class MapState(Enum):
     Idle = 1
@@ -35,6 +35,7 @@ class Mapper:
         # Load planning scene for the table
         self.node.declare_parameter('scene', '')
         self.delay_scene = self.node.create_timer(6.0, self.set_scene)
+        self.bridge = CvBridge()
 
         self.detecting_trains = False # Set to true when we want to use the image pipeline
         self.train_cars_dict = {} # What will be sent to railer
@@ -42,6 +43,14 @@ class Mapper:
         # Declare a ROS parameter for confidence threshold
         self.node.declare_parameter('confidence', 0.3)  # default 0.3
         self.confidence = self.node.get_parameter('confidence').get_parameter_value().double_value
+
+        # Find current folder
+        pkg_dir = Path(__file__).resolve().parent
+        
+        model_path = pkg_dir / "models" / "trains_obb_augmented.pt"
+        
+        self.node.get_logger().info(f"Loading YOLO model: {model_path}")
+        self.model = YOLO(str(model_path))
 
         # self.node.create_subscription(
         #     Image,
@@ -67,8 +76,10 @@ class Mapper:
             10
         )
         # Sync the topics
-        ts = TimeSynchronizer([self.depth_sub, self.image_sub], 10) # queue size
-        ts.registerCallback(self.scan_scene)
+        self.ts = ApproximateTimeSynchronizer([self.depth_sub, self.image_sub],
+                                              10,
+                                              slop=.05)
+        self.ts.registerCallback(self.scan_scene)
 
 
         self.state = MapState.Idle
@@ -229,7 +240,10 @@ class Mapper:
         # Andnet working on this
         pass
 
-    def scan_scene(self, depth, image, rgb):
+    def scan_scene(self, depth, img):
+        '''Is called constantly, gets depth image from'''
+        
+
         # self.detecting_trains = True
 
         
@@ -237,14 +251,29 @@ class Mapper:
         #     rclpy.spin_once(self.node)
         # self.tf_averager(self.results_for_averaging)
         try:
-            cv_img_rgb = self.bridge.imgmsg_to_cv2(rgb, desired_encoding="bgr8")
+            cv_img_rgb = self.bridge.imgmsg_to_cv2(img, desired_encoding="bgr8")
             cv_img_depth = self.bridge.imgmsg_to_cv2(depth, desired_encoding="passthrough")
-
-            # train_results = self.train_detector(cv_img)
             results = self.model(cv_img_rgb, conf=self.confidence, verbose=False)
+            # self.node.get_logger().info(f"names are {results[0].names}")
+            corners = results[0].obb.xyxyxyxy # Grabs a tensor of pixel coordinate positions
+            Id_list = results[0].obb.cls
+            for i in range(len(corners)):
+                # self.node.get_logger().info(f'corner is {corner}')
+                tr = corners[i][0]
+                tl = corners[i][1]
+                br = corners[i][2]
+                bl = corners[i][3]
+                cx,cy = self.center_from_bounding_box([tr,tl,br,bl])
+                Id = Id_list[i]
+                self.node.get_logger().info(f'cx and cy are {cx},{cy} for id {Id}')
+            u = int(corners[:,0].mean())  # average x of 4 corners
+            v = int(corners[:,1].mean())  # average y of 4 corners
+            depth = cv_img_depth[u, v]
+            # self.node.get_logger().info(f'depth is {depth}')
+            # train_results = self.train_detector(cv_img)
             annotated_frame = results[0].plot()
             Id_list = results[0].obb.cls # Ids of the cars in the image
-            print(f'id list is {Id_list}')
+            # self.node.get_logger().info(f'id list is {Id_list}')
             # for result in train_results:
             #     centerx, centery = self.center_from_bounding_box(result[1:])
             #     # Center Z can be gotten from a yaml file that has hard info on all the trains
@@ -258,7 +287,7 @@ class Mapper:
             cv.waitKey(1)
             
         except Exception as e:
-            self.get_logger().error(f"Error processing frame: {e}")
+            self.node.get_logger().error(f"Error processing frame: {e}")
         self.detecting_trains = False
 
     def scan_train(self):
@@ -267,17 +296,13 @@ class Mapper:
     def center_from_bounding_box(self, vector):
         '''Takes in an 8 vector of the x,y of the four corners.'''
         # Assume the x,ys are in the order of top right, top left, bottom right, bottom left
-        x_tr = vector[0]
-        y_tr = vector[1]
-        x_tl = vector[2]
-        y_tl = vector[3]
-        x_br = vector[4]
-        y_br = vector[5]
-        x_bl = vector[6]
-        y_bl = vector[7]
+        tr = vector[0]
+        tl = vector[1]
+        br = vector[2]
+        bl = vector[3]
 
-        cx = (x_tr + x_tl + x_br + x_bl) / 4.0
-        cy = (y_tr + y_tl + y_br + y_bl) / 4.0
+        cx = (tr[0] + tl[0] + br[0] + bl[0]) / 4.0
+        cy = (tr[1] + tl[1] + br[1] + bl[1]) / 4.0
         return cx,cy
     def image_callback(self, msg):
         '''
@@ -286,23 +311,7 @@ class Mapper:
         :param msg: image from the cv2 pipeline
         Gets all the trains in the image and outputs a dict of train classes and transforms
         '''
-        try:
-            cv_img = self.bridge.imgmsg_to_cv2(msg, desired_encoding="bgr8")
-            train_results = self.train_detector(cv_img)
-            for result in train_results:
-                centerx, centery = self.center_from_bounding_box(result[1:])
-                # Center Z can be gotten from a yaml file that has hard info on all the trains
-                train_car_id = train_results[0]
-                # Need to get the pose orientation next, idk how the depth plays into this. Theo and I can figure it out
-
-            # track_results = self.track_detector(cv_img)
-            # track_annotated_frame = track_results[0].plot()
-            # annotated_frame = np.concatenate([train_annotated_frame,track_annotated_frame],axis=0) # I think
-            cv.imshow("Train Detector", train_results.plot())
-            cv.waitKey(1)
-            
-        except Exception as e:
-            self.get_logger().error(f"Error processing frame: {e}")
+        pass
 
     
     
