@@ -78,7 +78,7 @@ def generate_launch_description():
 
             }.items()
         )
-    )
+    )#align_depth.enable <- if we need the realsense itself to align frames in time
 
 
     # # publish the transforms from calibration

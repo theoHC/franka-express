@@ -45,7 +45,7 @@ class Conductor(Node):
         self.tf_buffer = tf2_ros.Buffer()
 
         self.tf_listener = tf2_ros.TransformListener(self.tf_buffer, self)
-        self.create_service(Empty, '/choochoo', self.doTrainStuff)
+        self.create_service(Empty, '/choochoo', self.doTrainStuff, callback=self.callback)
 
         # Create service for cleaning the scene
         self.clean_client = self.create_client(Trigger, "/clean_scene")
