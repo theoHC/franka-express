@@ -39,7 +39,7 @@ class TrainDetector(Node):
             
             # Only show detections with over 50% confidence
             results = self.model(cv_img, conf=self.confidence, verbose=False)
-            
+            print()
             # Draw Bounding Boxes
             annotated_frame = results[0].plot()
 
