@@ -70,6 +70,8 @@ class Mapper:
         ts = TimeSynchronizer([self.depth_sub, self.image_sub], 10) # queue size
         ts.registerCallback(self.scan_scene)
 
+
+        self.state = MapState.Idle
         #Dict from class to points in the Base frame
         self.objpointsbuffer = {}
 
@@ -142,7 +144,8 @@ class Mapper:
                 # self.tf_broadcaster.sendTransform(tf)
         return car_dict_list, track_frame, tracklen
     
-
+    async def Yolo_Scene_Scan(self):
+        pass
 
     def tf_averager(self, tf_frames):
 
