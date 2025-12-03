@@ -145,7 +145,8 @@ class Mapper:
             A += np.outer(q, q)
 
         A /= len(tf_frames)
-        _, _, avgq = np.linalg.svd(A)
+        _, _, Vt = np.linalg.svd(A)
+        avgq = Vt[0]
 
         posarr = np.array(posarr)
         avgtrans = np.mean(posarr, axis=0)
