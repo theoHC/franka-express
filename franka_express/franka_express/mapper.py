@@ -111,3 +111,23 @@ class Mapper:
 
                 # self.tf_broadcaster.sendTransform(tf)
         return car_dict_list, track_frame, tracklen
+    
+
+
+    def tf_averager(self, tf_frames):
+        avg_tf = None
+        return avg_tf
+
+
+    def tf_publisher(self, tf, frame_id):
+        # publish tf
+        pass
+
+    def train_detector(self, image):
+        # return a  list of tf with class id
+        pass
+
+    
+    
+
+
