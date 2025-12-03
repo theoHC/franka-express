@@ -36,12 +36,32 @@ class TrainDetector(Node):
     def image_callback(self, msg):
         try:
             cv_img = self.bridge.imgmsg_to_cv2(msg, desired_encoding="bgr8")
-            
             # Only show detections with over 50% confidence
             results = self.model(cv_img, conf=self.confidence, verbose=False)
-            print()
+            # print(f'results 0 is {results[0]}')
+
             # Draw Bounding Boxes
             annotated_frame = results[0].plot()
+            Id_list = results[0].obb.cls # Ids of the cars in the image
+
+            print(f'result is {Id_list[0]}')
+            # print(f'annotated frame: {annotated_frame}')
+            names = results[0].names
+            # print(f'Names are {names}')
+
+            corners = results[0].obb.xyxyxyxy # Grabs a tensor of pixel coordinate positions
+                                              # for the corners of the bounding box
+
+            u = int(corners[:,0].mean())  # average x of 4 corners
+            v = int(corners[:,1].mean())  # average y of 4 corners
+            # print(f'center x: {u}, and center y: {v}')
+            depth = self.bridge.imgmsg_to_cv2(msg, desired_encoding='passthrough')
+            # d_raw = depth[v, u]
+            # if d_raw != 0:
+            #     Z = d_raw / 1000
+            #     print(f'depth is {Z}')
+            #print(f'corners are {corners}')
+            # print(f'annotated frames are {annotated_frame}')
 
             cv.imshow("Train Detector", annotated_frame)
             cv.waitKey(1)

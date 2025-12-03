@@ -8,6 +8,12 @@ from tf2_ros.transform_broadcaster import (
     TransformStamped,
 )
 import numpy as np
+from cv_bridge import CvBridge
+import cv2 as cv
+import os
+from pathlib import Path
+from ultralytics import YOLO
+from sensor_msgs.msg import Image
 
 
 class Mapper:
@@ -22,6 +28,12 @@ class Mapper:
         # Load planning scene for the table
         self.node.declare_parameter('scene', '')
         self.delay_scene = self.node.create_timer(6.0, self.set_scene)
+
+        self.detecting_trains = False # Set to true when we want to use the image pipeline
+        self.results_for_averaging = []
+        # Declare a ROS parameter for confidence threshold
+        self.node.declare_parameter('confidence', 0.3)  # default 0.3
+        self.confidence = self.node.get_parameter('confidence').get_parameter_value().double_value
 
     def set_scene(self):
         '''Delays creating the initial planning scene.'''
@@ -132,13 +144,114 @@ class Mapper:
         return avg_tf
 
 
-    def tf_publisher(self, tf, frame_id):
-        # publish tf
-        pass
+    def tf_publisher(self, pose, frame_id, name, Id):
+        '''
+        Docstring for tf_publisher.
+        
+        :param pose: 6 Vector of pose
+        :param frame_id: Parent frame, usually base
+        :param name: Name of class
+        :param Id: class ID
+        '''
+        transform = TransformStamped()
+        transform.header.stamp = self.node.get_clock().now()
+        transform.header.frame_id = frame_id
+        transform.child_frame_id = f"{name}_{int(Id)}"
+        transform.transform.translation.x = pose.position.x
+        transform.transform.translation.y = pose.position.y
+        transform.transform.translation.z = pose.position.z
+        transform.transform.rotation.x = pose.orientation.x
+        transform.transform.rotation.y = pose.orientation.y
+        transform.transform.rotation.z = pose.orientation.z
+        transform.transform.rotation.w = pose.orientation.w
+        self.tf_broadcaster.sendTransform(transform)
+        return transform
 
     def train_detector(self, image):
-        # return a  list of tf with class id
+        '''
+        Docstring for train_detector
+        
+        :param image: image of the frames from cv2
+        Returns a list of tf frames with the class id
+        '''
+        # Find current folder
+        pkg_dir = Path(__file__).resolve().parent
+        
+        model_path = pkg_dir / "models" / "trains_obb_augmented.pt"
+        
+        self.get_logger().info(f"Loading YOLO model: {model_path}")
+        self.model = YOLO(str(model_path))
+        self.bridge = CvBridge()
+        # Only show detections with over 50% confidence
+        results = self.model(image, conf=self.confidence, verbose=False)
+        print(results)
+        # Results is a 9 vector with the train class ID and the x,y of the corners
+        # Draw Bounding Boxes
+        # if self.detecting_trains:
+        #     self.results_for_averaging.append(results)
+        return results
+
+    def track_detector(self, image):
+        # Andnet working on this
         pass
+
+    def scan_scene(self):
+        self.detecting_trains = True
+        # Subscribe to camera topic
+        self.node.create_subscription(
+            Image,
+            '/camera/camera/color/image_raw',
+            self.image_callback,
+            10
+        )
+        while len(self.results_for_averaging) < 50:
+            rclpy.spin_once(self.node)
+        self.tf_averager(self.results_for_averaging)
+        self.detecting_trains = False
+
+    def scan_train(self):
+        pass
+
+    def center_from_bounding_box(self, vector):
+        '''Takes in an 8 vector of the x,y of the four corners.'''
+        # Assume the x,ys are in the order of top right, top left, bottom right, bottom left
+        x_tr = vector[0]
+        y_tr = vector[1]
+        x_tl = vector[2]
+        y_tl = vector[3]
+        x_br = vector[4]
+        y_br = vector[5]
+        x_bl = vector[6]
+        y_bl = vector[7]
+
+        cx = (x_tr + x_tl + x_br + x_bl) / 4.0
+        cy = (y_tr + y_tl + y_br + y_bl) / 4.0
+        return cx,cy
+    def image_callback(self, msg):
+        '''
+        Docstring for image_callback
+        
+        :param msg: image from the cv2 pipeline
+        Gets all the trains in the image and outputs a dict of train classes and transforms
+        '''
+        self.train_cars_dict = {}
+        try:
+            cv_img = self.bridge.imgmsg_to_cv2(msg, desired_encoding="bgr8")
+            train_results = self.train_detector(cv_img)
+            for result in train_results:
+                centerx, centery = self.center_from_bounding_box(result[1:])
+                # Center Z can be gotten from a yaml file that has hard info on all the trains
+                train_car_id = train_results[0]
+                # Need to get the pose orientation next, idk how the depth plays into this. Theo and I can figure it out
+
+            # track_results = self.track_detector(cv_img)
+            # track_annotated_frame = track_results[0].plot()
+            # annotated_frame = np.concatenate([train_annotated_frame,track_annotated_frame],axis=0) # I think
+            cv.imshow("Train Detector", train_results.plot())
+            cv.waitKey(1)
+            
+        except Exception as e:
+            self.get_logger().error(f"Error processing frame: {e}")
 
     
     
