@@ -7,6 +7,7 @@ from tf2_ros.transform_broadcaster import (
     TransformBroadcaster,
     TransformStamped,
 )
+from geometry_msgs.msg import Vector3, Quaternion, Transform
 import numpy as np
 from cv_bridge import CvBridge
 import cv2 as cv
@@ -140,8 +141,34 @@ class Mapper:
 
 
     def tf_averager(self, tf_frames):
-        avg_tf = None
-        return avg_tf
+
+        posarr = []
+        A = np.zeros((4, 4))
+
+        for transf in tf_frames:
+            transf: TransformStamped
+
+            pos = transf.transform.translation
+            rot = transf.transform.rotation
+
+            posarr.append([pos.x, pos.y, pos.z])
+
+            q = np.array([rot.x, rot.y, rot.z, rot.w])
+            A += np.outer(q, q)
+
+        A /= len(tf_frames)
+        _, _, Vt = np.linalg.svd(A)
+        avgq = Vt[0]
+
+        posarr = np.array(posarr)
+        avgtrans = np.mean(posarr, axis=0)
+
+        outTF = Transform()
+        outTF.translation = Vector3(x=avgtrans[0], y=avgtrans[1], z=avgtrans[0])
+
+        outTF.rotation = Quaternion(x=avgq[0], y=avgq[1], z=avgq[2], w=avgq[3])
+
+        return outTF
 
 
     def tf_publisher(self, pose, frame_id, name, Id):
