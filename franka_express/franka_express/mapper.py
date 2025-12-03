@@ -15,7 +15,7 @@ import cv2 as cv
 import os
 from pathlib import Path
 from ultralytics import YOLO
-from sensor_msgs.msg import Image
+from sensor_msgs.msg import Image, CameraInfo
 from message_filters import TimeSynchronizer, Subscriber
 
 class MapState(Enum):
@@ -60,13 +60,14 @@ class Mapper:
             Image,
             '/camera/camera/color/image_raw',
         )
-        self.color_sub = Subscriber(
-            node,
-            Image,
+        self.color_sub = self.node.create_subscription(
+            CameraInfo,
             '/camera/camera/color/camera_info',
+            self.image_callback,
+            10
         )
         # Sync the topics
-        ts = TimeSynchronizer([self.depth_sub, self.image_sub, self.color_sub], 10) # queue size
+        ts = TimeSynchronizer([self.depth_sub, self.image_sub], 10) # queue size
         ts.registerCallback(self.scan_scene)
 
 
@@ -247,7 +248,7 @@ class Mapper:
             # track_results = self.track_detector(cv_img)
             # track_annotated_frame = track_results[0].plot()
             # annotated_frame = np.concatenate([train_annotated_frame,track_annotated_frame],axis=0) # I think
-            cv.imshow("Train Detector", annotated_frame.plot())
+            cv.imshow("Train Detector", annotated_frame)
             cv.waitKey(1)
             
         except Exception as e:
