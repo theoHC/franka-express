@@ -69,6 +69,9 @@ class Mapper:
         ts = TimeSynchronizer([self.depth_sub, self.image_sub, self.color_sub], 10) # queue size
         ts.registerCallback(self.scan_scene)
 
+        #Dict from class to points in the Base frame
+        self.objpointsbuffer = {}
+
 
     def set_scene(self):
         '''Delays creating the initial planning scene.'''
