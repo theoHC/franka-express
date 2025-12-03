@@ -17,6 +17,7 @@ from pathlib import Path
 from ultralytics import YOLO
 from sensor_msgs.msg import Image
 from message_filters import TimeSynchronizer, Subscriber
+from rclpy import spin_once
 
 class MapState(Enum):
     Idle = 1
@@ -144,7 +145,38 @@ class Mapper:
         return car_dict_list, track_frame, tracklen
     
     async def Yolo_Scene_Scan(self):
-        pass
+        self.state = MapState.Scan
+
+        self.objpointsbuffer = {}
+
+        #Spin till we have 50 candidates for at least one class
+        while self.getLenOfOPB() < 50:
+            spin_once(self.node)
+
+        outDict = {}
+
+        for key, plist in self.objpointsbuffer.items():
+            #If we have less than 10 of a class, presume them to be incidental false IDs
+            if len(plist) < 10 :
+                self.objpointsbuffer.pop(key, None)
+            else:
+                avgp = np.mean(plist, axis=0)
+
+                outDict[key] = avgp
+
+        self.state = MapState.Idle
+
+        return outDict
+
+    def getLenOfOPB(self):
+        '''
+        Return the length of the longest list of points in the object point buffer.
+        '''
+        maxLen = 0
+        for plist in self.objpointsbuffer.values():
+            maxLen = max(maxLen, len(plist))
+        
+        return maxLen
 
     def tf_averager(self, tf_frames):
 
