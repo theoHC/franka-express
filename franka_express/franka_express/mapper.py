@@ -9,6 +9,7 @@ from tf2_ros.transform_broadcaster import (
     TransformBroadcaster,
     TransformStamped,
 )
+from rclpy import spin_once
 from geometry_msgs.msg import Vector3, Quaternion, Transform, PoseStamped
 import numpy as np
 from cv_bridge import CvBridge
