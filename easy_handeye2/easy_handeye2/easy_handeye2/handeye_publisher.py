@@ -40,7 +40,8 @@ class HandeyePublisher(rclpy.node.Node):
         '''Publish the calibration transform repeatedly and exit after 100 publishes.'''
 
         if self.publish_count >= 100:      
-            rclpy.shutdown()             
+            # rclpy.shutdown()
+            return             
 
         self.calibration = load_calibration(self.name)
         parameters = self.calibration.parameters

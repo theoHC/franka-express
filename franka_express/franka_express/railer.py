@@ -28,7 +28,7 @@ class Railer:
         self.interface = interface
 
         self.carMeasurements = {
-            10: self.genCarInfo(.033, .0504, .0224, .0191, True)
+            3: self.genCarInfo(.033, .0504, .0224, .0191, True)
         }
 
     async def rail(self, cars, trackframe: str, tracklen: float):
@@ -47,24 +47,40 @@ class Railer:
         # For loop over the cars in the dict
         # form is {3: array([    0.47703,    -0.11677,    0.060085])}
         # Makes more sense to have a list of dicts
-        for i in range(len(cars)):
-            car = cars[i]
-            carinfo = self.carMeasurements[car['type']]
+        
 
-            self.conductor.get_logger().info(f"car dict is {car}")
+        # for i in range(len(cars)):
+        # car = cars[i]
+        # carinfo = self.carMeasurements[car['type']]
 
-            # First: Get exact car position
+        #     self.conductor.get_logger().info(f"car dict is {car}")
+
+        #     # First: Get exact car position
+        #     ScanHeight = .5 #Scan the cars from 60 cm above the table
+
+        #     ScanPose = Pose()
+
+        #     downQuat = Quaternion(x=1, y=0, z=0, w=0)
+
+        #     Pose.orientation = downQuat
+
+        #     approxCarLoc = car['approxpoint']
+        #     Pose.position = Point(x=approxCarLoc[0], y=approxCarLoc[1], z=ScanHeight)
+        for car, point in cars.items():
+            carinfo = self.carMeasurements[car]
+            approxCarLoc = point
+
             ScanHeight = .5 #Scan the cars from 60 cm above the table
 
             ScanPose = Pose()
 
-            downQuat = Quaternion(x=1, y=0, z=0, w=0)
+            downQuat = Quaternion(x=1.0, y=0.0, z=0.0, w=0.0)
 
-            Pose.orientation = downQuat
-
-            approxCarLoc = car['approxpoint']
-            Pose.position = Point(x=approxCarLoc[0], y=approxCarLoc[1], z=ScanHeight)
-
+            ScanPose.orientation = downQuat
+            ScanPose.position = Point(x=approxCarLoc[0], y=approxCarLoc[1], z=ScanHeight)
+            self.conductor.get_logger().info(f'Scan Pose x is {ScanPose.position.x}')
+            self.conductor.get_logger().info(f'Scan Pose orientation is {ScanPose.orientation.x}')
+            self.conductor.get_logger().info('Moving to scan pose')
             await self.interface.Planner.planPathToPoseMsg(
                 ScanPose,
                 execImmediately=True
@@ -72,7 +88,7 @@ class Railer:
              
             # Second: Grab the car  
 
-            reportedCarPose: Pose = await self.conductor.mapper.Yolo_Scan_Car(car['type'])
+            reportedCarPose: Pose = await self.conductor.mapper.Yolo_Scan_Car(car)
 
             #Pose before going in for the grab
             carPrePickupPose = deepcopy(reportedCarPose)

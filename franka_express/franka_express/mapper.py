@@ -10,7 +10,7 @@ from tf2_ros.transform_broadcaster import (
     TransformStamped,
 )
 from rclpy import spin_once
-from geometry_msgs.msg import Vector3, Quaternion, Transform, PoseStamped, PointStamped
+from geometry_msgs.msg import Vector3, Quaternion, Transform, Pose, PoseStamped, PointStamped
 import numpy as np
 from cv_bridge import CvBridge
 import cv2 as cv
@@ -205,7 +205,38 @@ class Mapper:
         Returns a pose at the center of the car, with z facing down, rotated s.t. x is along the axis of the car
         '''
         self.state = State.Car
-        pass
+        self.objpointsbuffer = {}
+
+        #Spin till we have 50 candidates for at least one class
+        while self.getLenOfOPB() < 50:
+            spin_once(self.node)
+            # self.node.get_logger().info('still looking for scans')
+            # self.node.get_logger().info(f'obj points buffer is {self.getLenOfOPB()}')
+
+        outDict = {}
+        self.node.get_logger().info(f'output dict is {self.objpointsbuffer}')
+        for key, plist in self.objpointsbuffer.items():
+            self.node.get_logger().info('Looping through dict')
+            #If we have less than 10 of a class, presume them to be incidental false IDs
+            if len(plist) < 10 :
+                self.objpointsbuffer.pop(key, None)
+            else:
+                avgp = np.mean(plist, axis=0)
+
+                outDict[key] = avgp
+        pose = Pose()
+        pose.position.x = outDict[car][0]
+        pose.position.y = outDict[car][1]
+        pose.position.z = outDict[car][2]
+        pose.orientation.x = outDict[car][3]
+        pose.orientation.y = outDict[car][4]
+        pose.orientation.z = outDict[car][5]
+        pose.orientation.w = outDict[car][6]
+        self.state = State.Idle
+        # Still need to rotate the axis
+        return pose
+
+        
 
     def tf_averager(self, tf_frames):
 
@@ -298,7 +329,7 @@ class Mapper:
         # while len(self.results_for_averaging) < 50:
         #     rclpy.spin_once(self.node)
         # self.tf_averager(self.results_for_averaging)
-        if self.state != State.Idle:
+        if self.state == State.Scan:
             try:
                 t_base: TransformStamped = self.tf_buffer.lookup_transform(
                     'fer_link0',
@@ -347,14 +378,6 @@ class Mapper:
                     else:
                         self.objpointsbuffer[Id_list[i]] = car_point_list
 
-                    if self.state == State.Car:
-                        pass
-                        # run averager...somehow
-                        # After averager, create car dict
-                        self.train_cars_dict['Id'] = Id_list[i]
-                    self.tf_broadcaster.sendTransform(car_point_frame)
-                    if i < len(centers):
-                        i += 1
                 # self.node.get_logger().info(f"names are {results[0].names}")
                 corners = results[0].obb.xyxyxyxy # Grabs a tensor of pixel coordinate positions
                 
@@ -367,6 +390,59 @@ class Mapper:
             except Exception as e:
                 self.node.get_logger().error(f"Error processing frame: {e}")
             self.detecting_trains = False
+        elif self.state == State.Car:
+            try:
+                t_base: TransformStamped = self.tf_buffer.lookup_transform(
+                    'fer_link0',
+                    'camera_color_optical_frame',
+                    rclpy.time.Time(),
+                    # timeout=rclpy.duration.Duration(seconds=1)
+                )
+            except (LookupException, ConnectivityException, ExtrapolationException) as e:
+                self.node.get_logger().warn(f'TF wait: {e}')
+            try:
+                cv_img_rgb = self.bridge.imgmsg_to_cv2(img, desired_encoding="bgr8")
+                cv_img_depth = self.bridge.imgmsg_to_cv2(depth, desired_encoding="passthrough")
+                results = self.model(cv_img_rgb, conf=self.confidence, verbose=False)
+                center = self.QuatFromBoundingBox(results)
+                Id = results[0].obb.cls # doesnt change
+                Id = [int(x) for x in Id.tolist()] # its [3]
+                for cx, cy, quat in center:
+                    depth = cv_img_depth[int(cy), int(cx)] / 1000.0
+                    X = (cx - self.cx) * depth/ self.fx
+                    Y = (cy - self.cy) * depth/ self.fy
+                    car_point = PointStamped()
+                    car_point.header.stamp = self.node.get_clock().now
+                    car_point.point.x = X
+                    car_point.point.y = Y
+                    car_point.point.z = depth
+                    car_point_base = do_transform_point(car_point, t_base)
+                    car_pose = Pose()
+                    car_pose.position.x = car_point_base.point.x
+                    car_pose.position.y = car_point_base.point.y
+                    car_pose.position.z = car_point_base.point.z
+                    car_pose.orientation.x = quat[0]
+                    car_pose.orientation.y = quat[1]
+                    car_pose.orientation.z = quat[2]
+                    car_pose.orientation.w = quat[3]
+                    car_pose_list = np.array([[car_pose.position.x,
+                                                car_pose.position.y,
+                                                car_pose.position.z,
+                                                car_pose.orientation.x,
+                                                car_pose.orientation.y,
+                                                car_pose.orientation.z,
+                                                car_pose.orientation.w]])
+                    # create a dict for each car
+                    if Id[0] in self.objpointsbuffer:
+                        self.objpointsbuffer[Id[0]] = np.vstack((self.objpointsbuffer[Id[0]], car_pose_list))
+                    else:
+                        self.objpointsbuffer[Id[0]] = car_pose_list
+                annotated_frame = results[0].plot()
+                cv.imshow("Train Detector", annotated_frame)
+                cv.waitKey(1)
+            except Exception as e:
+                self.node.get_logger().error(f"Error processing frame: {e}")
+
 
     def scan_train(self):
         pass
