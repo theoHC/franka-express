@@ -86,7 +86,7 @@ class Mapper:
         self.ts.registerCallback(self.scan_scene)
 
 
-        self.state = MapState.Idle
+        self.state = State.Idle
         #Dict from class to points in the Base frame
         self.objpointsbuffer = {}
 
@@ -126,16 +126,15 @@ class Mapper:
         for marker in markerframes:  # string in a list of strings
             track_frame = f'{markerframes[-1]}_frozen'
             self.node.get_logger().info(f'track frame is {track_frame}')
-            self.node.get_logger().info(f"marker frame is {marker}")
-            if marker != markerframes[-1]: # Last marker frame is a track frame, dont want that
-                car_dict = self.node.genCarInfo(marker, 0.1, 0.017, 0.045, False)
-                car_dict_list.append(car_dict)
+            # if marker != markerframes[-1]: # Last marker frame is a track frame, dont want that
+            #     car_dict = self.node.genCarInfo(marker, 0.1, 0.017, 0.045, False)
+            #     car_dict_list.append(car_dict)
             transformFound = False
             while transformFound is not True:
                 try:
                     t: TransformStamped = self.tf_buffer.lookup_transform(
                         'fer_link0',
-                        marker,
+                        track_frame,
                         rclpy.time.Time(),
                         # timeout=rclpy.duration.Duration(seconds=1)
                     )
@@ -148,7 +147,7 @@ class Mapper:
                     self.node.get_logger().info(f'yaw is {t.transform.rotation.z}')
                     t.header.frame_id = 'base'
                     t.header.stamp = self.node.get_clock().now().to_msg()
-                    t.child_frame_id = f'{marker}_frozen'
+                    t.child_frame_id = f'{track_frame}_frozen'
 
                     # count += 1
                     self.tf_broadcaster.sendTransform(t)
@@ -157,20 +156,23 @@ class Mapper:
                     self.node.get_logger().warn(f'TF wait: {e}')
 
                 # self.tf_broadcaster.sendTransform(tf)
-        return car_dict_list, track_frame, tracklen
+        return track_frame, tracklen
     
     async def Yolo_Scan_Scene(self):
-        self.state = MapState.Scan
+        self.state = State.Scan
 
         self.objpointsbuffer = {}
 
         #Spin till we have 50 candidates for at least one class
         while self.getLenOfOPB() < 50:
             spin_once(self.node)
+            self.node.get_logger().info('still looking for scans')
+            self.node.get_logger().info(f'obj points buffer is {self.getLenOfOPB()}')
 
         outDict = {}
 
         for key, plist in self.objpointsbuffer.items():
+            self.node.get_logger().info('Looping through dict')
             #If we have less than 10 of a class, presume them to be incidental false IDs
             if len(plist) < 10 :
                 self.objpointsbuffer.pop(key, None)
@@ -179,7 +181,7 @@ class Mapper:
 
                 outDict[key] = avgp
 
-        self.state = MapState.Idle
+        self.state = State.Idle
 
         return outDict
 
@@ -202,7 +204,7 @@ class Mapper:
 
         Returns a pose at the center of the car, with z facing down, rotated s.t. x is along the axis of the car
         '''
-        self.state = MapState.Car
+        self.state = State.Car
         pass
 
     def tf_averager(self, tf_frames):
@@ -312,7 +314,7 @@ class Mapper:
                 results = self.model(cv_img_rgb, conf=self.confidence, verbose=False)
                 centers = self.QuatFromBoundingBox(results)
                 Id_list = results[0].obb.cls # doesnt change
-                i = 1
+                i = 0
                 for cx, cy, quat in centers:
                     depth = cv_img_depth[int(cy), int(cx)] / 1000.0
                     X = (cx - self.cx) * depth/ self.fx
@@ -334,12 +336,23 @@ class Mapper:
                     car_point_frame.transform.rotation.y = quat[1]
                     car_point_frame.transform.rotation.z = quat[2]
                     car_point_frame.transform.rotation.w = quat[3]
+                    car_point_list = np.array([[car_point_base.point.x,
+                                                car_point_base.point.y,
+                                                car_point_base.point.z]])
+                    # create a dict for each car
+                    if Id_list[i] in self.objpointsbuffer:
+                        self.objpointsbuffer[Id_list[i]] = np.vstack([self.objpointsbuffer[Id_list[i]]], car_point_list)
+                    else:
+                        self.objpointsbuffer[Id_list[i]] = car_point_list
+
                     if self.state == State.Car:
+                        pass
                         # run averager...somehow
-                        # After averager, create car dict 
+                        # After averager, create car dict
                         self.train_cars_dict['Id'] = Id_list[i]
-                        self.tf_broadcaster.sendTransform(car_point_frame)
-                    i += 1
+                    self.tf_broadcaster.sendTransform(car_point_frame)
+                    if i < len(centers):
+                        i += 1
                 # self.node.get_logger().info(f"names are {results[0].names}")
                 corners = results[0].obb.xyxyxyxy # Grabs a tensor of pixel coordinate positions
                 
@@ -395,7 +408,7 @@ class Mapper:
         #&&&&&&& Citation $$$$$$$$$
         #  https://www.robotexchange.io/t/how-to-use-orientated-bounding-boxes-obb-using-yolo/3049
         obb = result[0].obb
-        self.node.get_logger().info(f'obb is {obb}')
+        # self.node.get_logger().info(f'obb is {obb}')
 
         result_xywhr = obb.xywhr
         num_objects = result_xywhr.shape[0]
@@ -405,7 +418,9 @@ class Mapper:
             # self.node.get_logger().info(f'X and Y are {X_middle} {Y_middle}')
 
             rotation = result_xywhr[i][4].item()
-            rotation = int(rotation * 90 / math.pi)
+            # self.node.get_logger().info(f'rotation is {rotation}')
+            rotation = float(rotation * 90 / math.pi)
+            # self.node.get_logger().info(f'rotation(degrees) is {rotation}')
             # self.node.get_logger().info(f'rotation is {rotation}')
             quat = quaternion_from_euler(0, 0, rotation)
             center_quat_list.append((X_middle, Y_middle, quat))
