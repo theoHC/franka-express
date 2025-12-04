@@ -88,7 +88,8 @@ class Railer:
              
             # Second: Grab the car  
 
-            reportedCarPose: Pose = await self.conductor.mapper.Yolo_Scan_Car(car)
+            reportedCarPose = self.conductor.mapper.Yolo_Scan_Car(car) # pose
+            reportedCarPose: Pose
 
             #Pose before going in for the grab
             carPrePickupPose = deepcopy(reportedCarPose)
