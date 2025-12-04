@@ -385,8 +385,7 @@ class Mapper:
         of the gripper needed to grab the car.
 
         Args:
-            type (_type_): _description_
-            result (_type_): _description_
+            result (_type_): YOLO result
         """
         center_quat_list = []
         #&&&&&&& Citation $$$$$$$$$
