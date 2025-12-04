@@ -10,7 +10,7 @@ from tf2_ros.transform_broadcaster import (
     TransformStamped,
 )
 from rclpy import spin_once
-from geometry_msgs.msg import Vector3, Quaternion, Transform, PoseStamped
+from geometry_msgs.msg import Vector3, Quaternion, Transform, PoseStamped, PointStamped
 import numpy as np
 from cv_bridge import CvBridge
 import cv2 as cv
@@ -19,7 +19,8 @@ from pathlib import Path
 from ultralytics import YOLO
 from sensor_msgs.msg import Image, CameraInfo
 from message_filters import TimeSynchronizer, ApproximateTimeSynchronizer, Subscriber
-
+import math
+from tf_transformations import quaternion_from_euler
 class MapState(Enum):
     Idle = 1
     Scan = 2
@@ -300,21 +301,26 @@ class Mapper:
             cv_img_rgb = self.bridge.imgmsg_to_cv2(img, desired_encoding="bgr8")
             cv_img_depth = self.bridge.imgmsg_to_cv2(depth, desired_encoding="passthrough")
             results = self.model(cv_img_rgb, conf=self.confidence, verbose=False)
+            cx, cy, Rot = self.QuatFromBoundingBox(results)
+            depth = cv_img_depth[int(cy), int(cx)] / 1000.0
+            X = (cx - self.cx) * depth/ self.fx
+            Y = (cy - self.cy) * depth/ self.fy
             # self.node.get_logger().info(f"names are {results[0].names}")
             corners = results[0].obb.xyxyxyxy # Grabs a tensor of pixel coordinate positions
             Id_list = results[0].obb.cls
-            for i in range(len(corners)):
-                # self.node.get_logger().info(f'corner is {corner}')
-                tr = corners[i][0]
-                tl = corners[i][1]
-                br = corners[i][2]
-                bl = corners[i][3]
-                cx,cy = self.center_from_bounding_box([tr,tl,br,bl])
-                depth = cv_img_depth[int(cy), int(cx)] / 1000.0
-                X = (cx - self.cx) * depth/ self.fx
-                Y = (cy - self.cy) * depth/ self.fy
-                Id = Id_list[i]
-                pose = PoseStamped()
+            Id = Id_list[0]
+            # for i in range(len(corners)):
+            #     # self.node.get_logger().info(f'corner is {corner}')
+            #     # tr = corners[i][0]
+            #     # tl = corners[i][1]
+            #     # br = corners[i][2]
+            #     # bl = corners[i][3]
+            #     # cx,cy = self.center_from_bounding_box([tr,tl,br,bl])
+            #     depth = cv_img_depth[int(cy), int(cx)] / 1000.0
+            #     X = (cx - self.cx) * depth/ self.fx
+            #     Y = (cy - self.cy) * depth/ self.fy
+            #     Id = Id_list[i]
+            car_point = 
                 
                 
                 #self.node.get_logger().info(f'cx and cy and z are {X},{Y}, {depth} for id {Id}')
@@ -359,7 +365,7 @@ class Mapper:
         self.cx = self.intrinsic_mat[0, 2]
         self.cy = self.intrinsic_mat[1, 2]
 
-    def QuatFromBoundingBox(self, box):
+    def QuatFromBoundingBox(self, result):
         """
         Given the corners of a bounding box, return the orientation
         of the gripper needed to grab the car.
@@ -368,6 +374,21 @@ class Mapper:
             type (_type_): _description_
             result (_type_): _description_
         """
-    
+        #&&&&&&& Citation $$$$$$$$$
+        #  https://www.robotexchange.io/t/how-to-use-orientated-bounding-boxes-obb-using-yolo/3049 
+        obb = result[0].obb
+
+        result_xywhr = obb.xywhr
+        X_middle = int(result_xywhr[0][0])
+        Y_middle = int(result_xywhr[0][1])
+        self.node.get_logger().info(f'X and Y are {X_middle} {Y_middle}')
+
+        rotation = result_xywhr[0][4]
+        rotation = int(rotation * 180 / math.pi)
+        self.node.get_logger().info(f'rotation is {rotation}')
+        quat = quaternion_from_euler(0, 0, rotation)
+
+        return X_middle, Y_middle, rotation
+
 
 
