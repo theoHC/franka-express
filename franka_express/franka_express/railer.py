@@ -1,17 +1,23 @@
 """Handle railing of cars."""
 
 from geometry_msgs.msg import (
-    TransformStamped, Pose, PoseStamped, Quaternion)
+    TransformStamped, Point, Pose, PoseStamped, Quaternion)
 
 import numpy as np
 
 import tf2_ros
 import transforms3d
 
+from copy import deepcopy
+
 from motion_planning.motionplanninginterface import MotionPlanningInterface
 
 from rclpy.node import Node
 
+# {0: '2_bay_hopper', 1: '3_axle_tank_car', 2: '40_ft_boxcar',
+# 3: '40_ft_reefer', 4: '50_ft_t_boxcar', 5: '50ft_box_car', 6: 'control_knob',
+#  7: 'covered_hopper', 8: 'db_class191', 9: 'hydrogen_gas_car', 
+# 10: 'nyc_caboose', 11: 'three_bay_hopper', 12: 'two_axle_low_wall_gondola'}
 
 class Railer:
     """Rails cars based on track location and car info."""
@@ -20,6 +26,10 @@ class Railer:
         """Initialize railer."""
         self.conductor: Node = conductor
         self.interface = interface
+
+        self.carMeasurements = {
+            10: self.genCarInfo(.033, .0504, .0224, .0191, True)
+        }
 
     async def rail(self, cars, trackframe: str, tracklen: float):
         """
@@ -37,48 +47,56 @@ class Railer:
         # For loop over the cars
         for i in range(len(cars)):
             car = cars[i]
-            self.conductor.get_logger().info(f"car dict is {car}")
-            carPickupPose = PoseStamped()
-            carPickupPose.header.frame_id = car['frame']
-            carPickupPose.pose.position.z = car['grabHeight']  # - (car['height'])
-            carPickupPose.pose.position.x = 0.0
-            carPickupPose.pose.position.y = 0.0
-            carPickupPose.pose.orientation = Quaternion(
-                x=1.0, y=0.0, z=0.0, w=0.0
-            )
-            self.conductor.get_logger().info(
-                f"Planning path to above the train at {carPickupPose.pose.position.x, carPickupPose.pose.position.y, carPickupPose.pose.position.z} pos and {carPickupPose.pose.orientation.x, carPickupPose.pose.orientation.y, carPickupPose.pose.orientation.z, carPickupPose.pose.orientation.w} orientation")
-            self.conductor.get_logger().info(f"car pickup z is {carPickupPose.pose.position.z}")
-            # Add each car as a box in the planning scene
-            
-            # self.conductor.get_logger().info(f"car info is {carPickupPose}")
+            carinfo = self.carMeasurements[car['type']]
 
-            baseFrameCarPoseST: PoseStamped = (
-                self.conductor.tf_buffer.transform(carPickupPose, 'base')
+            self.conductor.get_logger().info(f"car dict is {car}")
+
+            # First: Get exact car position
+            ScanHeight = .5 #Scan the cars from 60 cm above the table
+
+            ScanPose = Pose()
+
+            Pose.orientation = Quaternion(x=1, y=0, z=0, w=0)
+
+            approxCarLoc = car['approxpoint']
+            Pose.position = Point(x=approxCarLoc[0], y=approxCarLoc[1], z=ScanHeight)
+
+            await self.interface.Planner.planPathToPoseMsg(
+                ScanPose,
+                execImmediately=True
             )
-            # self.conductor.get_logger().info(f"baseFrameCarPoseST is {baseFrameCarPoseST.pose}")
-            self.interface.scene.AddBox(
-                baseFrameCarPoseST.pose.position.x,
-                baseFrameCarPoseST.pose.position.y,
-                baseFrameCarPoseST.pose.position.z,
-                car['length'],  # Length
-                0.03,  # Width
-                car['height'],  # Height
-                car['frame']
+             
+            # Second: Grab the car  
+
+            reportedCarPose: Pose = await self.conductor.mapper.Yolo_Scan_Car(car['type'])
+
+            #Pose before going in for the grab
+            carPrePickupPose = deepcopy(reportedCarPose)
+
+            carPrePickupPose.position.z += .05
+
+            await self.interface.Planner.planPathToPoseMsg(
+                carPrePickupPose,
+                execImmediately=True
             )
-            # self.interface.scene.Attach(car['frame'])
-            self.conductor.get_logger().info(f'baseFrame is {baseFrameCarPoseST}')
 
             await self.interface.Planner.open_gripper()
-            self.conductor.get_logger().info("Opening the gripper")
-            # Grab the positions and orientations for baseFrameCarPoseST
-            x = baseFrameCarPoseST.pose.position.x
-            y = baseFrameCarPoseST.pose.position.y
-            z = baseFrameCarPoseST.pose.position.z
-            qx = baseFrameCarPoseST.pose.orientation.x
-            qy = baseFrameCarPoseST.pose.orientation.y
-            qz = baseFrameCarPoseST.pose.orientation.z
-            qw = baseFrameCarPoseST.pose.orientation.w
+
+            carPickupPose = deepcopy(reportedCarPose)
+
+            carPickupPose.position.z -= carinfo['grabHeight']
+
+            await self.interface.Planner.planPathToPoseMsg(
+                carPickupPose,
+                execImmediately=True
+            )
+
+            await self.interface.Planner.operate_gripper(width=carinfo['width'])
+
+            await self.interface.Planner.planPathToPoseMsg(
+                carPrePickupPose,
+                execImmediately=True
+            )
 
             # Citation Han
             # Begin appklying rotation: rotate along z axis for 180 degrees.
@@ -93,37 +111,14 @@ class Railer:
             qx, qy, qz, qw = new_rot.as_quat()
             # End Citation
 
-            baseFrameCarPosePrePickup = Pose()
-            baseFrameCarPosePrePickup.position.x = x
-            baseFrameCarPosePrePickup.position.y = y
-            baseFrameCarPosePrePickup.position.z = z + 0.2
-            baseFrameCarPosePrePickup.orientation.x = qx
-            baseFrameCarPosePrePickup.orientation.y = qy
-            baseFrameCarPosePrePickup.orientation.z = qz
-            baseFrameCarPosePrePickup.orientation.w = qw
-            self.conductor.get_logger().info(
-                f"baseFrameCarPoseST at x: \n{baseFrameCarPoseST.pose.position.x}")
-
-            await self.interface.Planner.planPathToPoseMsg(baseFrameCarPosePrePickup, execImmediately=True)
-            self.conductor.get_logger().info(f"Planning cartesian path z height at {baseFrameCarPoseST.pose.position.z}")
-        
-            await self.interface.Planner.planCartesianPath([baseFrameCarPoseST.pose], execImmediately=True)
-            # Attach object before moving gripper
-            self.interface.scene.Attach(car['frame'])
-
-            self.conductor.get_logger().info("Moving gripper")
-            # await self.interface.Planner.operate_gripper_3(width=0.8, speed=0.1)
-            self.conductor.get_logger().info("Planning path back to pre pickup")
-            self.conductor.get_logger().info(f"Planning cartesian path z height is {baseFrameCarPosePrePickup.position.z}")
-            await self.interface.Planner.planPathToPoseMsg(baseFrameCarPosePrePickup, execImmediately=True)
-
-            # get the target spot of the car
+            # Third: get the target spot of the car
             trackfraction = i / (len(cars) + 1)
 
             trackoffsetlen = tracklen * trackfraction
 
             trackOffsetPose = PoseStamped()
             trackOffsetPose.header.frame_id = trackframe
+            trackOffsetPose.header.stamp = self.node.get_clock().now().to_msg()
             trackOffsetPose.pose.position.x = trackoffsetlen
             trackOffsetPose.pose.position.z = car['grabHeight']
             trackOffsetPose.pose.orientation = Quaternion(
@@ -167,3 +162,27 @@ class Railer:
             self.interface.scene.Detach(car['frame'])
 
         pass
+
+    def genCarInfo(
+        self,
+        width: float,
+        length: float,
+        grabHeight: float,
+        placeHeight: float,
+        hasBogies: bool,
+    ):
+        """Generate a dict of car info.
+        
+        Args:
+        ----
+            width: Grab width
+            length: Distance from car center to bogey center
+            grabHeight: Distance below the car's top we should grab from
+            placeHeight: Height above the ground of the grab point. 
+        """
+        return {
+            'length': length,
+            'grabHeight': grabHeight,
+            'placeHeight': placeHeight,
+            'hasBogies': hasBogies,
+        }

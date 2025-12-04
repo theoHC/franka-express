@@ -22,6 +22,7 @@ from rclpy import spin_once
 class MapState(Enum):
     Idle = 1
     Scan = 2
+    Car = 3
 
 class Mapper:
     """Object for determining contents and arrangement of scene."""
@@ -144,7 +145,7 @@ class Mapper:
                 # self.tf_broadcaster.sendTransform(tf)
         return car_dict_list, track_frame, tracklen
     
-    async def Yolo_Scene_Scan(self):
+    async def Yolo_Scan_Scene(self):
         self.state = MapState.Scan
 
         self.objpointsbuffer = {}
@@ -177,6 +178,18 @@ class Mapper:
             maxLen = max(maxLen, len(plist))
         
         return maxLen
+
+    def Yolo_Scan_Car(self, car):
+        '''
+        Docstring for Yolo_Scan_Car
+        
+        :param self: Description
+        :param car: Class of the car to use
+
+        Returns a pose at the center of the car, with z facing down, rotated s.t. x is along the axis of the car
+        '''
+        self.state = MapState.Car
+        pass
 
     def tf_averager(self, tf_frames):
 
@@ -335,7 +348,15 @@ class Mapper:
         except Exception as e:
             self.get_logger().error(f"Error processing frame: {e}")
 
-    
+    def QuatFromBoundingBox(self, box):
+        """
+        Given the corners of a bounding box, return the orientation
+        of the gripper needed to grab the car.
+
+        Args:
+            type (_type_): _description_
+            result (_type_): _description_
+        """
     
 
 

@@ -70,27 +70,22 @@ class Conductor(Node):
 
     async def doTrainStuff(self, request, response):
         """Do all the train stuff."""
-        car_dict_list, track_frame, tracklen = await self.mapper.arucomap(
+        _, track_frame, tracklen = await self.mapper.arucomap(
             self.marker_frames
         )
+        car_dict_list = await self.mapper.Yolo_Scan_Scene()
         await self.railer.rail(car_dict_list, track_frame, tracklen)
         return response
 
-    def genCarInfo(
+    def genCarApproxTag(
         self,
-        framename: str,
-        length: float,
-        grabHeight: float,
-        height: float,
-        hasBogies: bool,
+        type,
+        approxpoint
     ):
         """Generate a dict of car info."""
         return {
-            'frame': framename,
-            'length': length,
-            'grabHeight': grabHeight,
-            'height': height,
-            'hasBogies': hasBogies,
+            'type': type,
+            'approxpoint': approxpoint
         }
 
 
