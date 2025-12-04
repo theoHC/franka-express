@@ -296,58 +296,60 @@ class Mapper:
         # while len(self.results_for_averaging) < 50:
         #     rclpy.spin_once(self.node)
         # self.tf_averager(self.results_for_averaging)
-        try:
-            t_base: TransformStamped = self.tf_buffer.lookup_transform(
-                'fer_link0',
-                'camera_color_optical_frame',
-                rclpy.time.Time(),
-                # timeout=rclpy.duration.Duration(seconds=1)
-            )
-        except (LookupException, ConnectivityException, ExtrapolationException) as e:
-            self.node.get_logger().warn(f'TF wait: {e}')
-        try:
-            cv_img_rgb = self.bridge.imgmsg_to_cv2(img, desired_encoding="bgr8")
-            cv_img_depth = self.bridge.imgmsg_to_cv2(depth, desired_encoding="passthrough")
-            results = self.model(cv_img_rgb, conf=self.confidence, verbose=False)
-            centers = self.QuatFromBoundingBox(results)
-            Id_list = results[0].obb.cls # doesnt change
-            i = 1
-            for cx, cy, quat in centers:
-                depth = cv_img_depth[int(cy), int(cx)] / 1000.0
-                X = (cx - self.cx) * depth/ self.fx
-                Y = (cy - self.cy) * depth/ self.fy
-                car_point = PointStamped()
-                car_point.header.stamp = self.node.get_clock().now
-                car_point.point.x = X
-                car_point.point.y = Y
-                car_point.point.z = depth
-                car_point_base = do_transform_point(car_point, t_base)
-                car_point_frame = TransformStamped()
-                car_point_frame.header.stamp = self.node.get_clock().now().to_msg()
-                car_point_frame.header.frame_id = 'fer_link0'
-                car_point_frame.child_frame_id = f'car_frame_{Id_list[i]}'
-                car_point_frame.transform.translation.x = car_point_base.point.x
-                car_point_frame.transform.translation.y = car_point_base.point.y
-                car_point_frame.transform.translation.z = car_point_base.point.z
-                car_point_frame.transform.rotation.x = quat[0]
-                car_point_frame.transform.rotation.y = quat[1]
-                car_point_frame.transform.rotation.z = quat[2]
-                car_point_frame.transform.rotation.w = quat[3]
-            
-                self.tf_broadcaster.sendTransform(car_point_frame)
-                i += 1
-            # self.node.get_logger().info(f"names are {results[0].names}")
-            corners = results[0].obb.xyxyxyxy # Grabs a tensor of pixel coordinate positions
-            
-            Id = Id_list[0]
+        if self.state != State.Idle:
+            try:
+                t_base: TransformStamped = self.tf_buffer.lookup_transform(
+                    'fer_link0',
+                    'camera_color_optical_frame',
+                    rclpy.time.Time(),
+                    # timeout=rclpy.duration.Duration(seconds=1)
+                )
+            except (LookupException, ConnectivityException, ExtrapolationException) as e:
+                self.node.get_logger().warn(f'TF wait: {e}')
+            try:
+                cv_img_rgb = self.bridge.imgmsg_to_cv2(img, desired_encoding="bgr8")
+                cv_img_depth = self.bridge.imgmsg_to_cv2(depth, desired_encoding="passthrough")
+                results = self.model(cv_img_rgb, conf=self.confidence, verbose=False)
+                centers = self.QuatFromBoundingBox(results)
+                Id_list = results[0].obb.cls # doesnt change
+                i = 1
+                for cx, cy, quat in centers:
+                    depth = cv_img_depth[int(cy), int(cx)] / 1000.0
+                    X = (cx - self.cx) * depth/ self.fx
+                    Y = (cy - self.cy) * depth/ self.fy
+                    car_point = PointStamped()
+                    car_point.header.stamp = self.node.get_clock().now
+                    car_point.point.x = X
+                    car_point.point.y = Y
+                    car_point.point.z = depth
+                    car_point_base = do_transform_point(car_point, t_base)
+                    car_point_frame = TransformStamped()
+                    car_point_frame.header.stamp = self.node.get_clock().now().to_msg()
+                    car_point_frame.header.frame_id = 'fer_link0'
+                    car_point_frame.child_frame_id = f'car_frame_{Id_list[i]}'
+                    car_point_frame.transform.translation.x = car_point_base.point.x
+                    car_point_frame.transform.translation.y = car_point_base.point.y
+                    car_point_frame.transform.translation.z = car_point_base.point.z
+                    car_point_frame.transform.rotation.x = quat[0]
+                    car_point_frame.transform.rotation.y = quat[1]
+                    car_point_frame.transform.rotation.z = quat[2]
+                    car_point_frame.transform.rotation.w = quat[3]
+                    if self.state == State.Car:
+                        # run averager...somehow
+                        self.tf_broadcaster.sendTransform(car_point_frame)
+                    i += 1
+                # self.node.get_logger().info(f"names are {results[0].names}")
+                corners = results[0].obb.xyxyxyxy # Grabs a tensor of pixel coordinate positions
+                
+                Id = Id_list[0]
 
-            annotated_frame = results[0].plot()
-            cv.imshow("Train Detector", annotated_frame)
-            cv.waitKey(1)
-            
-        except Exception as e:
-            self.node.get_logger().error(f"Error processing frame: {e}")
-        self.detecting_trains = False
+                annotated_frame = results[0].plot()
+                cv.imshow("Train Detector", annotated_frame)
+                cv.waitKey(1)
+                
+            except Exception as e:
+                self.node.get_logger().error(f"Error processing frame: {e}")
+            self.detecting_trains = False
 
     def scan_train(self):
         pass
