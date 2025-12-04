@@ -320,7 +320,7 @@ class Mapper:
             #     X = (cx - self.cx) * depth/ self.fx
             #     Y = (cy - self.cy) * depth/ self.fy
             #     Id = Id_list[i]
-            car_point = 
+            # car_point = 
                 
                 
                 #self.node.get_logger().info(f'cx and cy and z are {X},{Y}, {depth} for id {Id}')
@@ -371,12 +371,11 @@ class Mapper:
         of the gripper needed to grab the car.
 
         Args:
-            type (_type_): _description_
-            result (_type_): _description_
+            result (_type_): YOLO result
         """
         #&&&&&&& Citation $$$$$$$$$
         #  https://www.robotexchange.io/t/how-to-use-orientated-bounding-boxes-obb-using-yolo/3049 
-        obb = result[0].obb
+        obb = result.obb
 
         result_xywhr = obb.xywhr
         X_middle = int(result_xywhr[0][0])
@@ -386,7 +385,8 @@ class Mapper:
         rotation = result_xywhr[0][4]
         rotation = int(rotation * 180 / math.pi)
         self.node.get_logger().info(f'rotation is {rotation}')
-        quat = quaternion_from_euler(0, 0, rotation)
+
+        quat = quaternion_from_euler(180, 0, rotation, 'rzyx')
 
         return X_middle, Y_middle, rotation
 

@@ -56,7 +56,9 @@ class Railer:
 
             ScanPose = Pose()
 
-            Pose.orientation = Quaternion(x=1, y=0, z=0, w=0)
+            downQuat = Quaternion(x=1, y=0, z=0, w=0)
+
+            Pose.orientation = downQuat
 
             approxCarLoc = car['approxpoint']
             Pose.position = Point(x=approxCarLoc[0], y=approxCarLoc[1], z=ScanHeight)

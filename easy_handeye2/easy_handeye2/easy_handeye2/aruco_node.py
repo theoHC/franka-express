@@ -18,7 +18,6 @@ from tf2_ros import TransformBroadcaster
 class ArucoNode(Node):
     def __init__(self):
         super().__init__("aruco_node")
-
         # Parameters
         self.declare_parameter(
             "marker_size", 0.1, ParameterDescriptor(
@@ -110,8 +109,13 @@ class ArucoNode(Node):
             return
 
         # Detect markers
-        corners, ids, rejected = cv2.aruco.detectMarkers(gray, self.aruco_dict,
-                                                         parameters=self.aruco_params)
+        # corners, ids, rejected = cv2.aruco.detectMarkers(gray, self.aruco_dict,
+        #                                                  parameters=self.aruco_params)
+        
+        dictionary = cv2.aruco.getPredefinedDictionary(self.aruco_dict)
+        detectorParams = cv2.aruco.DetectorParameters()
+        detector = cv2.aruco.ArucoDetector(dictionary, detectorParams)
+        corners, ids, _ = detector.detectMarkers(gray)
 
         # Estimate poses
         # Publish results
