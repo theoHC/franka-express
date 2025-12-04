@@ -336,6 +336,8 @@ class Mapper:
                     car_point_frame.transform.rotation.w = quat[3]
                     if self.state == State.Car:
                         # run averager...somehow
+                        # After averager, create car dict 
+                        self.train_cars_dict['Id'] = Id_list[i]
                         self.tf_broadcaster.sendTransform(car_point_frame)
                     i += 1
                 # self.node.get_logger().info(f"names are {results[0].names}")
@@ -400,13 +402,13 @@ class Mapper:
         for i in range(num_objects):
             X_middle = int(result_xywhr[i][0].item())
             Y_middle = int(result_xywhr[i][1].item())
-            self.node.get_logger().info(f'X and Y are {X_middle} {Y_middle}')
+            # self.node.get_logger().info(f'X and Y are {X_middle} {Y_middle}')
 
             rotation = result_xywhr[i][4].item()
             rotation = int(rotation * 90 / math.pi)
-            self.node.get_logger().info(f'rotation is {rotation}')
+            # self.node.get_logger().info(f'rotation is {rotation}')
             quat = quaternion_from_euler(0, 0, rotation)
-            center_quat_list.append((X_middle,Y_middle,quat))
+            center_quat_list.append((X_middle, Y_middle, quat))
 
         return center_quat_list
 
