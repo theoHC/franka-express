@@ -19,7 +19,8 @@ from pathlib import Path
 from ultralytics import YOLO
 from sensor_msgs.msg import Image, CameraInfo
 from message_filters import TimeSynchronizer, ApproximateTimeSynchronizer, Subscriber
-
+import math
+from tf_transformations import quaternion_from_euler
 class MapState(Enum):
     Idle = 1
     Scan = 2
@@ -359,7 +360,7 @@ class Mapper:
         self.cx = self.intrinsic_mat[0, 2]
         self.cy = self.intrinsic_mat[1, 2]
 
-    def QuatFromBoundingBox(self, box):
+    def QuatFromBoundingBox(self, result):
         """
         Given the corners of a bounding box, return the orientation
         of the gripper needed to grab the car.
@@ -368,6 +369,20 @@ class Mapper:
             type (_type_): _description_
             result (_type_): _description_
         """
-    
+        #&&&&&&& Citation $$$$$$$$$
+        #  https://www.robotexchange.io/t/how-to-use-orientated-bounding-boxes-obb-using-yolo/3049 
+        obb = result.obb.cpu().numpy()
+
+        result_xywhr = obb.xywhr
+
+        X_middle = int(result_xywhr[0])
+        Y_middle = int(result_xywhr[1])
+
+        rotation = result_xywhr[4]
+        rotation = int(rotation * 180 / math.pi)
+        quat = quaternion_from_euler(0, 0, rotation)
+
+        return quat
+
 
 
