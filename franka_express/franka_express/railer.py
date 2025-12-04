@@ -202,6 +202,7 @@ class Railer:
             placeHeight: Height above the ground of the grab point. 
         """
         return {
+            'width': width,
             'length': length,
             'grabHeight': grabHeight,
             'placeHeight': placeHeight,
