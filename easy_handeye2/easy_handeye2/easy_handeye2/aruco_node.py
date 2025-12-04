@@ -85,8 +85,8 @@ class ArucoNode(Node):
         self.bridge = CvBridge()
         try:
             dictionary_id = cv2.aruco.__getattribute__(dict_name)
-            self.aruco_dict = cv2.aruco.Dictionary_get(dictionary_id)
-            self.aruco_params = cv2.aruco.DetectorParameters_create()
+            self.aruco_dict = cv2.aruco.getPredefinedDictionary(dictionary_id)
+            self.aruco_params = cv2.aruco.DetectorParameters()
         except Exception as e:
             self.get_logger().error(
                 f"Failed to load dictionary {dict_name}: {e}")

@@ -320,13 +320,35 @@ class Mapper:
             #     X = (cx - self.cx) * depth/ self.fx
             #     Y = (cy - self.cy) * depth/ self.fy
             #     Id = Id_list[i]
-            car_point = 
-                
-                
+            car_point = PointStamped()
+            car_point.header.stamp = self.node.get_clock().now
+            car_point.point.x = X
+            car_point.point.y = Y
+            car_point.point.z = depth
+            try:
+                t_base: TransformStamped = self.tf_buffer.lookup_transform(
+                    'fer_link0',
+                    'camera_color_optical_frame',
+                    rclpy.time.Time(),
+                    # timeout=rclpy.duration.Duration(seconds=1)
+                )
+            except (LookupException, ConnectivityException, ExtrapolationException) as e:
+                self.node.get_logger().warn(f'TF wait: {e}')
+
                 #self.node.get_logger().info(f'cx and cy and z are {X},{Y}, {depth} for id {Id}')
             
             # self.node.get_logger().info(f'depth is {depth}')
             # train_results = self.train_detector(cv_img)
+            car_point_base = do_transform_point(car_point, t_base)
+            car_point_frame = TransformStamped()
+            car_point_frame.header.stamp = self.node.get_clock().now().to_msg()
+            car_point_frame.header.frame_id = 'fer_link0'
+            car_point_frame.child_frame_id = 'car_frame1'
+            car_point_frame.transform.translation.x = car_point_base.point.x
+            car_point_frame.transform.translation.y = car_point_base.point.y
+            car_point_frame.transform.translation.z = car_point_base.point.z
+            
+            self.tf_broadcaster.sendTransform(car_point_frame)
             annotated_frame = results[0].plot()
             cv.imshow("Train Detector", annotated_frame)
             cv.waitKey(1)
