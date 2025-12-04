@@ -13,10 +13,10 @@ class HandeyePublisher(rclpy.node.Node):
         super().__init__('handeye_publisher')
 
         self.declare_parameter(
-        'name',
-        value="franka_calib",
-        descriptor=ParameterDescriptor(type=ParameterType.PARAMETER_STRING)
-    )
+            'name',
+            value="franka_calib",
+            descriptor=ParameterDescriptor(type=ParameterType.PARAMETER_STRING)
+        )
 
         self.name = self.get_parameter('name').get_parameter_value().string_value
 
@@ -24,10 +24,24 @@ class HandeyePublisher(rclpy.node.Node):
 
         self.broadcaster = tf2_ros.StaticTransformBroadcaster(self)
         self.static_transformStamped = geometry_msgs.msg.TransformStamped()
-        self.timer = self.create_timer(4.0, self.publish_calibration)
+
+        self.publish_count = 0 
+        
+        self.start_timer = self.create_timer(5.0, self.start_publishing)
+        self.timer = None
+
+
+    def start_publishing(self):
+        """Start the actual publishing timer after 5 seconds."""
+        self.start_timer.cancel()              
+        self.timer = self.create_timer(0.1, self.publish_calibration)
 
     def publish_calibration(self):
-        '''Runs the calibration publisher after a delay.'''
+        '''Publish the calibration transform repeatedly and exit after 100 publishes.'''
+
+        if self.publish_count >= 100:      
+            rclpy.shutdown()             
+
         self.calibration = load_calibration(self.name)
         parameters = self.calibration.parameters
         if parameters.calibration_type == 'eye_in_hand':
@@ -42,7 +56,9 @@ class HandeyePublisher(rclpy.node.Node):
         self.static_transformStamped.transform = self.calibration.transform
 
         self.broadcaster.sendTransform(self.static_transformStamped)
-        self.timer.cancel()
+
+        self.publish_count += 1    
+
 
 def main(args=None):
     rclpy.init(args=args)
