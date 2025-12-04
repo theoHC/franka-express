@@ -166,11 +166,11 @@ class Mapper:
         #Spin till we have 50 candidates for at least one class
         while self.getLenOfOPB() < 50:
             spin_once(self.node)
-            self.node.get_logger().info('still looking for scans')
-            self.node.get_logger().info(f'obj points buffer is {self.getLenOfOPB()}')
+            # self.node.get_logger().info('still looking for scans')
+            # self.node.get_logger().info(f'obj points buffer is {self.getLenOfOPB()}')
 
         outDict = {}
-
+        self.node.get_logger().info(f'output dict is {self.objpointsbuffer}')
         for key, plist in self.objpointsbuffer.items():
             self.node.get_logger().info('Looping through dict')
             #If we have less than 10 of a class, presume them to be incidental false IDs
@@ -314,6 +314,8 @@ class Mapper:
                 results = self.model(cv_img_rgb, conf=self.confidence, verbose=False)
                 centers = self.QuatFromBoundingBox(results)
                 Id_list = results[0].obb.cls # doesnt change
+                Id_list = [int(x) for x in Id_list.tolist()] # its [3]
+                # self.node.get_logger().info(f'Id list is {Id_list}')
                 i = 0
                 for cx, cy, quat in centers:
                     depth = cv_img_depth[int(cy), int(cx)] / 1000.0
@@ -341,7 +343,7 @@ class Mapper:
                                                 car_point_base.point.z]])
                     # create a dict for each car
                     if Id_list[i] in self.objpointsbuffer:
-                        self.objpointsbuffer[Id_list[i]] = np.vstack([self.objpointsbuffer[Id_list[i]]], car_point_list)
+                        self.objpointsbuffer[Id_list[i]] = np.vstack((self.objpointsbuffer[Id_list[i]], car_point_list))
                     else:
                         self.objpointsbuffer[Id_list[i]] = car_point_list
 

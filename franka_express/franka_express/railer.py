@@ -44,7 +44,9 @@ class Railer:
         """
         # Get the transform from the track to the base
 
-        # For loop over the cars
+        # For loop over the cars in the dict
+        # form is {3: array([    0.47703,    -0.11677,    0.060085])}
+        # Makes more sense to have a list of dicts
         for i in range(len(cars)):
             car = cars[i]
             carinfo = self.carMeasurements[car['type']]

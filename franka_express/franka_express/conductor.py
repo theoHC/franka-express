@@ -74,8 +74,9 @@ class Conductor(Node):
         # track_frame, tracklen = await self.mapper.arucomap(
         #     self.marker_frames
         # )
-        car_dict_list = await self.mapper.Yolo_Scan_Scene()
-        await self.railer.rail(car_dict_list, None, None)
+        car_dict = await self.mapper.Yolo_Scan_Scene()
+        self.get_logger().info(f'car dict is {car_dict}')
+        await self.railer.rail(car_dict, None, None)
         return response
 
     def genCarApproxTag(
