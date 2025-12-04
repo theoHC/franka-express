@@ -3,12 +3,13 @@ from enum import Enum
 import rclpy
 from rclpy.node import Node
 from rclpy.callback_groups import MutuallyExclusiveCallbackGroup
+from tf2_geometry_msgs import do_transform_point
 from tf2_ros import LookupException, ConnectivityException, ExtrapolationException
 from tf2_ros.transform_broadcaster import (
     TransformBroadcaster,
     TransformStamped,
 )
-from geometry_msgs.msg import Vector3, Quaternion, Transform
+from geometry_msgs.msg import Vector3, Quaternion, Transform, PoseStamped
 import numpy as np
 from cv_bridge import CvBridge
 import cv2 as cv
@@ -62,7 +63,7 @@ class Mapper:
         self.depth_sub = Subscriber(
             node,
             Image,
-            '/camera/camera/depth/image_rect_raw',
+            '/camera/camera/aligned_depth_to_color/image_raw',
         )
         self.image_sub = Subscriber(
             node,
@@ -72,7 +73,7 @@ class Mapper:
         self.color_sub = self.node.create_subscription(
             CameraInfo,
             '/camera/camera/color/camera_info',
-            self.image_callback,
+            self.info_callback,
             10
         )
         # Sync the topics
@@ -295,25 +296,18 @@ class Mapper:
                 br = corners[i][2]
                 bl = corners[i][3]
                 cx,cy = self.center_from_bounding_box([tr,tl,br,bl])
+                depth = cv_img_depth[int(cy), int(cx)] / 1000.0
+                X = (cx - self.cx) * depth/ self.fx
+                Y = (cy - self.cy) * depth/ self.fy
                 Id = Id_list[i]
-                self.node.get_logger().info(f'cx and cy are {cx},{cy} for id {Id}')
-            u = int(corners[:,0].mean())  # average x of 4 corners
-            v = int(corners[:,1].mean())  # average y of 4 corners
-            depth = cv_img_depth[u, v]
+                pose = PoseStamped()
+                
+                
+                #self.node.get_logger().info(f'cx and cy and z are {X},{Y}, {depth} for id {Id}')
+            
             # self.node.get_logger().info(f'depth is {depth}')
             # train_results = self.train_detector(cv_img)
             annotated_frame = results[0].plot()
-            Id_list = results[0].obb.cls # Ids of the cars in the image
-            # self.node.get_logger().info(f'id list is {Id_list}')
-            # for result in train_results:
-            #     centerx, centery = self.center_from_bounding_box(result[1:])
-            #     # Center Z can be gotten from a yaml file that has hard info on all the trains
-            #     train_car_id = train_results[0]
-                # Need to get the pose orientation next, idk how the depth plays into this. Theo and I can figure it out
-
-            # track_results = self.track_detector(cv_img)
-            # track_annotated_frame = track_results[0].plot()
-            # annotated_frame = np.concatenate([train_annotated_frame,track_annotated_frame],axis=0) # I think
             cv.imshow("Train Detector", annotated_frame)
             cv.waitKey(1)
             
@@ -335,14 +329,21 @@ class Mapper:
         cx = (tr[0] + tl[0] + br[0] + bl[0]) / 4.0
         cy = (tr[1] + tl[1] + br[1] + bl[1]) / 4.0
         return cx,cy
-    def image_callback(self, msg):
+    def info_callback(self, info_msg):
         '''
         Docstring for image_callback
         
         :param msg: image from the cv2 pipeline
         Gets all the trains in the image and outputs a dict of train classes and transforms
         '''
-        pass
+        self.info_msg = info_msg
+        self.intrinsic_mat = np.reshape(np.array(self.info_msg.k), (3, 3))
+        self.distortion = np.array(self.info_msg.d)
+
+        self.fx = self.intrinsic_mat[0, 0]
+        self.fy = self.intrinsic_mat[1, 1]
+        self.cx = self.intrinsic_mat[0, 2]
+        self.cy = self.intrinsic_mat[1, 2]
 
     
     
