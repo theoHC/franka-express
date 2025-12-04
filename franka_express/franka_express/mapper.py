@@ -45,7 +45,7 @@ class Mapper:
         self.train_cars_dict = {} # What will be sent to railer
         self.results_for_averaging = []
         # Declare a ROS parameter for confidence threshold
-        self.node.declare_parameter('confidence', 0.3)  # default 0.3
+        self.node.declare_parameter('confidence', 0.75)  # default 0.3
         self.confidence = self.node.get_parameter('confidence').get_parameter_value().double_value
 
         # Find current folder
@@ -298,57 +298,49 @@ class Mapper:
         #     rclpy.spin_once(self.node)
         # self.tf_averager(self.results_for_averaging)
         try:
+            t_base: TransformStamped = self.tf_buffer.lookup_transform(
+                'fer_link0',
+                'camera_color_optical_frame',
+                rclpy.time.Time(),
+                # timeout=rclpy.duration.Duration(seconds=1)
+            )
+        except (LookupException, ConnectivityException, ExtrapolationException) as e:
+            self.node.get_logger().warn(f'TF wait: {e}')
+        try:
             cv_img_rgb = self.bridge.imgmsg_to_cv2(img, desired_encoding="bgr8")
             cv_img_depth = self.bridge.imgmsg_to_cv2(depth, desired_encoding="passthrough")
             results = self.model(cv_img_rgb, conf=self.confidence, verbose=False)
-            cx, cy, Rot = self.QuatFromBoundingBox(results)
-            depth = cv_img_depth[int(cy), int(cx)] / 1000.0
-            X = (cx - self.cx) * depth/ self.fx
-            Y = (cy - self.cy) * depth/ self.fy
+            centers = self.QuatFromBoundingBox(results)
+            i = 1
+            for cx, cy, quat in centers:
+                depth = cv_img_depth[int(cy), int(cx)] / 1000.0
+                X = (cx - self.cx) * depth/ self.fx
+                Y = (cy - self.cy) * depth/ self.fy
+                car_point = PointStamped()
+                car_point.header.stamp = self.node.get_clock().now
+                car_point.point.x = X
+                car_point.point.y = Y
+                car_point.point.z = depth
+                car_point_base = do_transform_point(car_point, t_base)
+                car_point_frame = TransformStamped()
+                car_point_frame.header.stamp = self.node.get_clock().now().to_msg()
+                car_point_frame.header.frame_id = 'fer_link0'
+                car_point_frame.child_frame_id = f'car_frame_{i}'
+                car_point_frame.transform.translation.x = car_point_base.point.x
+                car_point_frame.transform.translation.y = car_point_base.point.y
+                car_point_frame.transform.translation.z = car_point_base.point.z
+                car_point_frame.transform.rotation.x = quat[0]
+                car_point_frame.transform.rotation.y = quat[1]
+                car_point_frame.transform.rotation.z = quat[2]
+                car_point_frame.transform.rotation.w = quat[3]
+            
+                self.tf_broadcaster.sendTransform(car_point_frame)
+                i += 1
             # self.node.get_logger().info(f"names are {results[0].names}")
             corners = results[0].obb.xyxyxyxy # Grabs a tensor of pixel coordinate positions
             Id_list = results[0].obb.cls
             Id = Id_list[0]
-            # for i in range(len(corners)):
-            #     # self.node.get_logger().info(f'corner is {corner}')
-            #     # tr = corners[i][0]
-            #     # tl = corners[i][1]
-            #     # br = corners[i][2]
-            #     # bl = corners[i][3]
-            #     # cx,cy = self.center_from_bounding_box([tr,tl,br,bl])
-            #     depth = cv_img_depth[int(cy), int(cx)] / 1000.0
-            #     X = (cx - self.cx) * depth/ self.fx
-            #     Y = (cy - self.cy) * depth/ self.fy
-            #     Id = Id_list[i]
-            car_point = PointStamped()
-            car_point.header.stamp = self.node.get_clock().now
-            car_point.point.x = X
-            car_point.point.y = Y
-            car_point.point.z = depth
-            try:
-                t_base: TransformStamped = self.tf_buffer.lookup_transform(
-                    'fer_link0',
-                    'camera_color_optical_frame',
-                    rclpy.time.Time(),
-                    # timeout=rclpy.duration.Duration(seconds=1)
-                )
-            except (LookupException, ConnectivityException, ExtrapolationException) as e:
-                self.node.get_logger().warn(f'TF wait: {e}')
 
-                #self.node.get_logger().info(f'cx and cy and z are {X},{Y}, {depth} for id {Id}')
-            
-            # self.node.get_logger().info(f'depth is {depth}')
-            # train_results = self.train_detector(cv_img)
-            car_point_base = do_transform_point(car_point, t_base)
-            car_point_frame = TransformStamped()
-            car_point_frame.header.stamp = self.node.get_clock().now().to_msg()
-            car_point_frame.header.frame_id = 'fer_link0'
-            car_point_frame.child_frame_id = 'car_frame1'
-            car_point_frame.transform.translation.x = car_point_base.point.x
-            car_point_frame.transform.translation.y = car_point_base.point.y
-            car_point_frame.transform.translation.z = car_point_base.point.z
-            
-            self.tf_broadcaster.sendTransform(car_point_frame)
             annotated_frame = results[0].plot()
             cv.imshow("Train Detector", annotated_frame)
             cv.waitKey(1)
@@ -396,21 +388,26 @@ class Mapper:
             type (_type_): _description_
             result (_type_): _description_
         """
+        center_quat_list = []
         #&&&&&&& Citation $$$$$$$$$
-        #  https://www.robotexchange.io/t/how-to-use-orientated-bounding-boxes-obb-using-yolo/3049 
+        #  https://www.robotexchange.io/t/how-to-use-orientated-bounding-boxes-obb-using-yolo/3049
         obb = result[0].obb
+        self.node.get_logger().info(f'obb is {obb}')
 
         result_xywhr = obb.xywhr
-        X_middle = int(result_xywhr[0][0])
-        Y_middle = int(result_xywhr[0][1])
-        self.node.get_logger().info(f'X and Y are {X_middle} {Y_middle}')
+        num_objects = result_xywhr.shape[0]
+        for i in range(num_objects):
+            X_middle = int(result_xywhr[i][0].item())
+            Y_middle = int(result_xywhr[i][1].item())
+            self.node.get_logger().info(f'X and Y are {X_middle} {Y_middle}')
 
-        rotation = result_xywhr[0][4]
-        rotation = int(rotation * 180 / math.pi)
-        self.node.get_logger().info(f'rotation is {rotation}')
-        quat = quaternion_from_euler(0, 0, rotation)
+            rotation = result_xywhr[i][4].item()
+            rotation = int(rotation * 90 / math.pi)
+            self.node.get_logger().info(f'rotation is {rotation}')
+            quat = quaternion_from_euler(0, 0, rotation)
+            center_quat_list.append((X_middle,Y_middle,quat))
 
-        return X_middle, Y_middle, rotation
+        return center_quat_list
 
 
 
