@@ -1,5 +1,5 @@
 """Handle mapping stage."""
-from enum import Enum
+from enum import Enum, auto
 import rclpy
 from rclpy.node import Node
 from rclpy.callback_groups import MutuallyExclusiveCallbackGroup
@@ -21,10 +21,10 @@ from sensor_msgs.msg import Image, CameraInfo
 from message_filters import TimeSynchronizer, ApproximateTimeSynchronizer, Subscriber
 import math
 from tf_transformations import quaternion_from_euler
-class MapState(Enum):
-    Idle = 1
-    Scan = 2
-    Car = 3
+class State(Enum):
+    Idle = auto(),
+    Scan = auto(),
+    Car = auto()
 
 class Mapper:
     """Object for determining contents and arrangement of scene."""
@@ -257,7 +257,6 @@ class Mapper:
         transform.transform.rotation.z = pose.orientation.z
         transform.transform.rotation.w = pose.orientation.w
         self.tf_broadcaster.sendTransform(transform)
-        return transform
 
     def train_detector(self, image):
         '''
@@ -311,6 +310,7 @@ class Mapper:
             cv_img_depth = self.bridge.imgmsg_to_cv2(depth, desired_encoding="passthrough")
             results = self.model(cv_img_rgb, conf=self.confidence, verbose=False)
             centers = self.QuatFromBoundingBox(results)
+            Id_list = results[0].obb.cls # doesnt change
             i = 1
             for cx, cy, quat in centers:
                 depth = cv_img_depth[int(cy), int(cx)] / 1000.0
@@ -325,7 +325,7 @@ class Mapper:
                 car_point_frame = TransformStamped()
                 car_point_frame.header.stamp = self.node.get_clock().now().to_msg()
                 car_point_frame.header.frame_id = 'fer_link0'
-                car_point_frame.child_frame_id = f'car_frame_{i}'
+                car_point_frame.child_frame_id = f'car_frame_{Id_list[i]}'
                 car_point_frame.transform.translation.x = car_point_base.point.x
                 car_point_frame.transform.translation.y = car_point_base.point.y
                 car_point_frame.transform.translation.z = car_point_base.point.z
@@ -338,7 +338,7 @@ class Mapper:
                 i += 1
             # self.node.get_logger().info(f"names are {results[0].names}")
             corners = results[0].obb.xyxyxyxy # Grabs a tensor of pixel coordinate positions
-            Id_list = results[0].obb.cls
+            
             Id = Id_list[0]
 
             annotated_frame = results[0].plot()
