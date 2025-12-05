@@ -499,9 +499,9 @@ class Mapper:
             # self.node.get_logger().info(f'X and Y are {X_middle} {Y_middle}')
 
             rotation = result_xywhr[i][4].item()
-            # self.node.get_logger().info(f'rotation is {rotation}')
+            self.node.get_logger().info(f'rotation is {rotation}')
             rotation = float(rotation * 90 / math.pi)
-            # self.node.get_logger().info(f'rotation(degrees) is {rotation}')
+            self.node.get_logger().info(f'rotation(degrees) is {rotation}')
             # self.node.get_logger().info(f'rotation is {rotation}')
             quat = quaternion_from_euler(0, 0, rotation)
             center_quat_list.append((X_middle, Y_middle, quat))
