@@ -138,7 +138,7 @@ class Railer:
 
             await self.interface.Planner.planPathToPoseMsg(
                 carPrePickupPose,
-                execImmediately=True
+                execImmediately=False
             )
             self.conductor.get_logger().info('opening gripper')
             await self.interface.Planner.open_gripper()
