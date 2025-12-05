@@ -7,6 +7,8 @@ import numpy as np
 
 import tf2_ros
 import transforms3d
+from tf2_ros.transform_broadcaster import (
+    TransformBroadcaster)
 
 from copy import deepcopy
 
@@ -31,6 +33,7 @@ class Railer:
             3: self.genCarInfo(.0338, .0544, .028, .0182, True),
             10: self.genCarInfo(.033, .0504, .0224, .0191, True)
         }
+        self.tf_broadcaster = TransformBroadcaster(conductor)
 
     async def rail(self, cars, trackframe: str, tracklen: float):
         """
@@ -89,18 +92,54 @@ class Railer:
              
             # Second: Grab the car  
 
-            reportedCarPose: Pose = await self.conductor.mapper.Yolo_Scan_Car(car)
+            reportedCarPose = self.conductor.mapper.Yolo_Scan_Car(car) # pose
+            reportedCarPose: Pose
 
             #Pose before going in for the grab
             carPrePickupPose = deepcopy(reportedCarPose)
 
             carPrePickupPose.position.z += .05
+            carPrePickupTranform = TransformStamped()
+            carPrePickupTranform.header.stamp = self.conductor.get_clock().now().to_msg()
+            carPrePickupTranform.header.frame_id = 'base'
+            carPrePickupTranform.child_frame_id = 'newpose'
+            carPrePickupTranform.transform.translation.x = carPrePickupPose.position.x
+            carPrePickupTranform.transform.translation.y = carPrePickupPose.position.y
+            carPrePickupTranform.transform.translation.z = carPrePickupPose.position.z
+            carPrePickupTranform.transform.rotation.x = carPrePickupPose.orientation.x
+            carPrePickupTranform.transform.rotation.y = carPrePickupPose.orientation.y
+            carPrePickupTranform.transform.rotation.z = carPrePickupPose.orientation.z
+            carPrePickupTranform.transform.rotation.w = carPrePickupPose.orientation.w
+            self.tf_broadcaster.sendTransform(carPrePickupTranform)
+            self.conductor.get_logger().info(f'pose is {carPrePickupPose}')
+            # Citation Han
+            # Begin appklying rotation: rotate along z axis for 180 degrees.
+            from scipy.spatial.transform import Rotation as R
+            # Original quaternion
+            orig = R.from_quat([carPrePickupPose.orientation.x,
+                                carPrePickupPose.orientation.y,
+                                carPrePickupPose.orientation.z,
+                                carPrePickupPose.orientation.w
+                                ])
+            # Rotation of +180 deg (pi rad) around y
+            rot180 = R.from_euler('y', 180, degrees=True)
+            # Compose: new = rot180 ∘ orig
+            new_rot = rot180 * orig
+            # Extract new quaternion
+            qx, qy, qz, qw = new_rot.as_quat()
+            # End Citation
+            carPrePickupPose.orientation.x = qx
+            carPrePickupPose.orientation.y = qy
+            carPrePickupPose.orientation.z = qz
+            carPrePickupPose.orientation.w = qw
+            carPrePickupPose.position.z += 0.2
+
 
             await self.interface.Planner.planPathToPoseMsg(
                 carPrePickupPose,
                 execImmediately=True
             )
-
+            self.conductor.get_logger().info('opening gripper')
             await self.interface.Planner.open_gripper()
 
             carPickupPose = deepcopy(reportedCarPose)
@@ -119,18 +158,7 @@ class Railer:
                 execImmediately=True
             )
             pass
-            # Citation Han
-            # Begin appklying rotation: rotate along z axis for 180 degrees.
-            from scipy.spatial.transform import Rotation as R
-            # Original quaternion
-            orig = R.from_quat([qx, qy, qz, qw])
-            # Rotation of +180 deg (pi rad) around Z
-            rot180 = R.from_euler('z', 180, degrees=True)
-            # Compose: new = rot180 ∘ orig
-            new_rot = rot180 * orig
-            # Extract new quaternion
-            qx, qy, qz, qw = new_rot.as_quat()
-            # End Citation
+            
 
             # Third: get the target spot of the car
             trackfraction = i / (len(cars) + 1)

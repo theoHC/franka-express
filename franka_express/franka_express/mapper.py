@@ -206,6 +206,7 @@ class Mapper:
         '''
         self.state = State.Car
         self.objpointsbuffer = {}
+        self.objorientbuffer = {}
 
         #Spin till we have 50 candidates for at least one class
         while self.getLenOfOPB() < 50:
@@ -216,6 +217,7 @@ class Mapper:
         outDict = {}
         self.node.get_logger().info(f'output dict is {self.objpointsbuffer}')
         for key, plist in self.objpointsbuffer.items():
+            # Pick the first quaternion and use that in pose
             self.node.get_logger().info('Looping through dict')
             #If we have less than 10 of a class, presume them to be incidental false IDs
             if len(plist) < 10 :
@@ -224,14 +226,16 @@ class Mapper:
                 avgp = np.mean(plist, axis=0)
 
                 outDict[key] = avgp
+        for key, olist in self.objorientbuffer.items():
+            outorientDict = olist
         pose = Pose()
         pose.position.x = outDict[car][0]
         pose.position.y = outDict[car][1]
         pose.position.z = outDict[car][2]
-        pose.orientation.x = outDict[car][3]
-        pose.orientation.y = outDict[car][4]
-        pose.orientation.z = outDict[car][5]
-        pose.orientation.w = outDict[car][6]
+        pose.orientation.x = outorientDict[0]
+        pose.orientation.y = outorientDict[1]
+        pose.orientation.z = outorientDict[2]
+        pose.orientation.w = outorientDict[3]
         self.state = State.Idle
         # Still need to rotate the axis
         return pose
@@ -423,15 +427,19 @@ class Mapper:
                     car_pose_list = np.array([[car_pose.position.x,
                                                 car_pose.position.y,
                                                 car_pose.position.z,
-                                                car_pose.orientation.x,
-                                                car_pose.orientation.y,
-                                                car_pose.orientation.z,
-                                                car_pose.orientation.w]])
+                                                ]])
+                    car_pose_orient_list = np.array([
+                        car_pose.orientation.x,
+                        car_pose.orientation.y,
+                        car_pose.orientation.z,
+                        car_pose.orientation.w
+                    ])
                     # create a dict for each car
                     if Id[0] in self.objpointsbuffer:
                         self.objpointsbuffer[Id[0]] = np.vstack((self.objpointsbuffer[Id[0]], car_pose_list))
                     else:
                         self.objpointsbuffer[Id[0]] = car_pose_list
+                        self.objorientbuffer[Id[0]] = car_pose_orient_list
                 annotated_frame = results[0].plot()
                 cv.imshow("Train Detector", annotated_frame)
                 cv.waitKey(1)
