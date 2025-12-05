@@ -30,6 +30,7 @@ class Railer:
         self.interface = interface
 
         self.carMeasurements = {
+            3: self.genCarInfo(.0338, .0544, .028, .0182, True),
             10: self.genCarInfo(.033, .0504, .0224, .0191, True)
         }
         self.tf_broadcaster = TransformBroadcaster(conductor)
