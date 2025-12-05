@@ -126,9 +126,6 @@ class Mapper:
         for marker in markerframes:  # string in a list of strings
             track_frame = f'{markerframes[-1]}_frozen'
             self.node.get_logger().info(f'track frame is {track_frame}')
-            # if marker != markerframes[-1]: # Last marker frame is a track frame, dont want that
-            #     car_dict = self.node.genCarInfo(marker, 0.1, 0.017, 0.045, False)
-            #     car_dict_list.append(car_dict)
             transformFound = False
             while transformFound is not True:
                 try:
@@ -245,6 +242,7 @@ class Mapper:
     def carloc_averager(self, carlocs):
 
         posarr = []
+        ###### Begin_Citation: Sayantony ######
         A = np.zeros((4, 4))
 
         for carloc in carlocs:
@@ -321,13 +319,6 @@ class Mapper:
     def scan_scene(self, depth, img):
         '''Is called constantly, gets depth image from'''
         
-
-        # self.detecting_trains = True
-
-        
-        # while len(self.results_for_averaging) < 50:
-        #     rclpy.spin_once(self.node)
-        # self.tf_averager(self.results_for_averaging)
         if self.state == State.Scan:
             try:
                 t_base: TransformStamped = self.tf_buffer.lookup_transform(
