@@ -121,9 +121,9 @@ class Railer:
                                 carPrePickupPose.orientation.w
                                 ])
             # Rotation of +180 deg (pi rad) around y
-            rot180 = R.from_euler('y', 180, degrees=True)
+            rot180 = R.from_euler('x', 180, degrees=True)
             # Compose: new = rot180 ∘ orig
-            new_rot = rot180 * orig
+            new_rot = orig * rot180
             # Extract new quaternion
             qx, qy, qz, qw = new_rot.as_quat()
             # End Citation
@@ -131,7 +131,8 @@ class Railer:
             carPrePickupPose.orientation.y = qy
             carPrePickupPose.orientation.z = qz
             carPrePickupPose.orientation.w = qw
-            carPrePickupPose.position.z += 0.2
+            
+            
 
 
             await self.interface.Planner.planPathToPoseMsg(
