@@ -75,11 +75,11 @@ class Railer:
 
             reportedCarPose = self.conductor.mapper.Yolo_Scan_Car(car) # pose
             reportedCarPose: Pose
-            self.conductor.get_logger().info(f'reported car pose is {reportedCarPose}')
+            self.conductor.get_logger().info(f'reported car pose is {reportedCarPose.orientation}')
 
             #Pose before going in for the grab
             carPrePickupPose = deepcopy(reportedCarPose)
-            self.conductor.get_logger().info(f'car pre pickup pose is {carPrePickupPose}')
+            self.conductor.get_logger().info(f'car pre pickup pose is {carPrePickupPose.orientation}')
 
             carPrePickupPose.position.z += .07
 

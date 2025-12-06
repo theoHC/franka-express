@@ -246,15 +246,16 @@ class Mapper:
         A = np.zeros((4, 4))
 
         for carloc in carlocs:
+            self.node.get_logger().info(f'quats are {carloc[3]} {carloc[4]}, {carloc[5]}, {carloc[6]}')
             posarr.append([carloc[0], carloc[1], carloc[2]])
 
             q = np.array([carloc[3], carloc[4], carloc[5], carloc[6]])
             q = q / np.linalg.norm(q)
             A += np.outer(q, q)
 
-        # eigenvector with largest eigenvalue
-        vals, vecs = np.linalg.eigh(A)
-        avgq = vecs[:, np.argmax(vals)]
+        A /= len(carlocs)
+        _,_,Vt = np.linalg.svd(A)
+        avgq = Vt[0]
 
         posarr = np.array(posarr)
         avgtrans = np.mean(posarr, axis=0)
@@ -262,7 +263,7 @@ class Mapper:
         outPose = Pose()
         outPose.position = Point(x=avgtrans[0], y=avgtrans[1], z=avgtrans[2])
 
-        outPose.orientation = Quaternion(x=carloc[3], y=carloc[4], z=carloc[5], w=carloc[6])
+        outPose.orientation = Quaternion(x=avgq[0], y=avgq[1], z=avgq[2], w=avgq[3])
 
         return outPose
 
@@ -333,7 +334,7 @@ class Mapper:
                 cv_img_rgb = self.bridge.imgmsg_to_cv2(img, desired_encoding="bgr8")
                 cv_img_depth = self.bridge.imgmsg_to_cv2(depth, desired_encoding="passthrough")
                 results = self.model(cv_img_rgb, conf=self.confidence, verbose=False)
-                centers = self.QuatFromBoundingBox(results)
+                centers = self.Quatfromangle(results)
                 Id_list = results[0].obb.cls # doesnt change
                 Id_list = [int(x) for x in Id_list.tolist()] # its [3]
                 # self.node.get_logger().info(f'Id list is {Id_list}')
@@ -398,10 +399,10 @@ class Mapper:
         car_pose_list = np.array([[car_pose_base.position.x,
                                     car_pose_base.position.y,
                                     car_pose_base.position.z,
-                                    car_pose_base.orientation.x,
-                                    car_pose_base.orientation.y,
-                                    car_pose_base.orientation.z,
-                                    car_pose_base.orientation.w
+                                    quat[0],
+                                    quat[1],
+                                    quat[2],
+                                    quat[3]
                                     ]])
         # create a dict for each car
         if self.dobuffer :
@@ -472,6 +473,49 @@ class Mapper:
             center_quat_list.append((X_middle, Y_middle, quat))
 
         return center_quat_list
+    def Quatfromangle(self, result):
+        '''Calculating angle from long edge of the box.'''
+        # Get corners from the bounding box, will be a tensor object
+        corners_tensor = result[0].obb.xyxyxyxy[0]     # now shape [4,2]
+        corners = corners_tensor.cpu().numpy()      # numpy array [4,2]
+
+        p1, p2, p3, p4 = corners
+
+        # --- Compute center of the OBB ---
+        center_x = float(corners[:, 0].mean())
+        center_y = float(corners[:, 1].mean())
+
+        # --- Determine car orientation from the longest edge ---
+        len12 = np.linalg.norm(p2 - p1)
+        len23 = np.linalg.norm(p3 - p2)
+
+        if len12 > len23:
+            A, B = p1, p2
+        else:
+            A, B = p2, p3
+
+        # --- Compute yaw angle ---
+        dx = B[0] - A[0]
+        dy = B[1] - A[1]
+
+        yaw = math.atan2(dy, dx)
+        if yaw < 0:
+            yaw += 2 * math.pi   # normalize to [0,2π)
+
+        # --- Convert yaw to quaternion ---
+        half = yaw / 2.0
+        qx = 0.0
+        qy = 0.0
+        qz = math.sin(half)
+        qw = math.cos(half)
+
+        quat = [qx, qy, qz, qw]
+
+        return (center_x, center_y, quat)
+
+
+
+
 
 
 
