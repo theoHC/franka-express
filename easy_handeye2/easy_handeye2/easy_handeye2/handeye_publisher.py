@@ -59,7 +59,7 @@ class HandeyePublisher(rclpy.node.Node):
         self.static_transformStamped.transform = self.calibration.transform
 
         self.broadcaster.sendTransform(self.static_transformStamped)
-        self.get_logger().info("published calibration")
+        # self.get_logger().info("published calibration")
 
         self.publish_count += 1    
 

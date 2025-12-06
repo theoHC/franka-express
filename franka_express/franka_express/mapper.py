@@ -317,6 +317,7 @@ class Mapper:
 
     def scan_scene(self, depth, img):
         '''Is called constantly, gets depth image from'''
+        t_base = TransformStamped()
         
         if self.state != State.Idle:
             try:
@@ -330,7 +331,7 @@ class Mapper:
                 self.node.get_logger().warn(f'TF wait: {e}')
 
         if self.state == State.Scan or self.state == State.Car:
-            try:
+            # try:
                 cv_img_rgb = self.bridge.imgmsg_to_cv2(img, desired_encoding="bgr8")
                 cv_img_depth = self.bridge.imgmsg_to_cv2(depth, desired_encoding="passthrough")
                 results = self.model(cv_img_rgb, conf=self.confidence, verbose=False)
@@ -351,12 +352,11 @@ class Mapper:
                 cv.imshow("Train Detector", annotated_frame)
                 cv.waitKey(1)
                 
-            except Exception as e:
-                self.node.get_logger().error(f"Error processing frame: {e}")
+            # except Exception as e:
+            #     self.node.get_logger().error(f"Error processing frame: {e}")
 
     def buffer_carpose(self, center, cartype, cv_img_depth, t_base):
         '''Add a detected car to the buffer, doing all the transforms and stuff'''
-        self.node.get_logger().info(f'{type(center)}')
         cx, cy, quat = center
 
         depth = cv_img_depth[int(cy), int(cx)] / 1000.0
@@ -478,32 +478,40 @@ class Mapper:
     def QuatFromLongEdge(self, result):
         '''Calculating angle from long edge of the box.'''
         # Get corners from the bounding box, will be a tensor object
-        corners_tensor = result[0].obb.xyxyxyxy[0]     # now shape [4,2]
-        corners = corners_tensor.cpu().numpy()      # numpy array [4,2]
+        centerslist = []
 
-        p1, p2, p3, p4 = corners
+        logged = False
 
-        # --- Compute center of the OBB ---
-        center_x = float(corners[:, 0].mean())
-        center_y = float(corners[:, 1].mean())
+        for corners_tensor in result[0].obb.xyxyxyxy:
 
-        # --- Determine car orientation from the longest edge ---
-        len12 = np.linalg.norm(p2 - p1)
-        len23 = np.linalg.norm(p3 - p2)
+            corners = corners_tensor.cpu().numpy()      # numpy array [4,2]
 
-        if len12 > len23:
-            A, B = p1, p2
-        else:
-            A, B = p2, p3
+            p1, p2, p3, p4 = corners
 
-        # --- Compute yaw angle ---
-        dx = B[0] - A[0]
-        dy = B[1] - A[1]
+            # --- Compute center of the OBB ---
+            center_x = float(corners[:, 0].mean())
+            center_y = float(corners[:, 1].mean())
 
-        yaw = math.atan2(dy, dx)
-        if yaw < 0:
-            yaw += 2 * math.pi   # normalize to [0,2π)
+            # --- Determine car orientation from the longest edge ---
+            len12 = np.linalg.norm(p2 - p1)
+            len23 = np.linalg.norm(p3 - p2)
 
-        # --- Convert yaw to quaternion ---
-        quat = R.from_euler('zxy', [yaw, 180, 0], degrees=True).as_quat()
-        return [center_x, center_y, quat]
+            if len12 > len23:
+                A, B = p1, p2
+            else:
+                A, B = p2, p3
+
+            # --- Compute yaw angle ---
+            dx = B[0] - A[0]
+            dy = B[1] - A[1]
+
+            yaw = math.atan2(dy, dx)
+            if yaw < 0:
+                yaw += 2 * math.pi   # normalize to [0,2π)
+
+            # --- Convert yaw to quaternion ---
+            quat = R.from_euler('zxy', [yaw + math.pi/2, math.pi, 0]).as_quat()
+
+            centerslist.append([center_x, center_y, quat])
+
+        return centerslist
