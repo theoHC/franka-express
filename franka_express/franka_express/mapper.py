@@ -342,11 +342,6 @@ class Mapper:
                 for i, center in enumerate(centers):
                     self.buffer_carpose(center, Id_list[i], cv_img_depth, t_base)
 
-                # self.node.get_logger().info(f"names are {results[0].names}")
-                corners = results[0].obb.xyxyxyxy # Grabs a tensor of pixel coordinate positions
-                
-                Id = Id_list[0]
-
                 annotated_frame = results[0].plot()
                 cv.imshow("Train Detector", annotated_frame)
                 cv.waitKey(1)
@@ -476,8 +471,16 @@ class Mapper:
     def Quatfromangle(self, result):
         '''Calculating angle from long edge of the box.'''
         # Get corners from the bounding box, will be a tensor object
-        corners_tensor = result[0].obb.xyxyxyxy[0]     # now shape [4,2]
-        corners = corners_tensor.cpu().numpy()      # numpy array [4,2]
+        center_quat_list = []
+        #&&&&&&& Citation $$$$$$$$$
+        #  https://www.robotexchange.io/t/how-to-use-orientated-bounding-boxes-obb-using-yolo/3049
+        obb = result[0].obb
+
+        result_xywhr = obb.xywhr
+        num_objects = result_xywhr.shape[0]
+        for i in range(num_objects):
+            corners_tensor = result[0].obb.xyxyxyxy[0]     # now shape [4,2]
+            corners = corners_tensor.cpu().numpy()     # numpy array [4,2]
 
         p1, p2, p3, p4 = corners
 
@@ -510,8 +513,9 @@ class Mapper:
         qw = math.cos(half)
 
         quat = [qx, qy, qz, qw]
+        center = [center_x, center_y, quat]
 
-        return (center_x, center_y, quat)
+        return center
 
 
 
