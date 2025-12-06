@@ -249,11 +249,12 @@ class Mapper:
             posarr.append([carloc[0], carloc[1], carloc[2]])
 
             q = np.array([carloc[3], carloc[4], carloc[5], carloc[6]])
+            q = q / np.linalg.norm(q)
             A += np.outer(q, q)
 
-        A /= len(carlocs)
-        _, _, Vt = np.linalg.svd(A)
-        avgq = Vt[0]
+        # eigenvector with largest eigenvalue
+        vals, vecs = np.linalg.eigh(A)
+        avgq = vecs[:, np.argmax(vals)]
 
         posarr = np.array(posarr)
         avgtrans = np.mean(posarr, axis=0)
@@ -261,7 +262,7 @@ class Mapper:
         outPose = Pose()
         outPose.position = Point(x=avgtrans[0], y=avgtrans[1], z=avgtrans[2])
 
-        outPose.orientation = Quaternion(x=avgq[0], y=avgq[1], z=avgq[2], w=avgq[3])
+        outPose.orientation = Quaternion(x=carloc[3], y=carloc[4], z=carloc[5], w=carloc[6])
 
         return outPose
 
