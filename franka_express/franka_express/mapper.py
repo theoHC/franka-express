@@ -317,6 +317,7 @@ class Mapper:
 
     def scan_scene(self, depth, img):
         '''Is called constantly, gets depth image from'''
+        t_base = TransformStamped()
         
         if self.state != State.Idle:
             try:
@@ -330,11 +331,11 @@ class Mapper:
                 self.node.get_logger().warn(f'TF wait: {e}')
 
         if self.state == State.Scan or self.state == State.Car:
-            try:
+            # try:
                 cv_img_rgb = self.bridge.imgmsg_to_cv2(img, desired_encoding="bgr8")
                 cv_img_depth = self.bridge.imgmsg_to_cv2(depth, desired_encoding="passthrough")
                 results = self.model(cv_img_rgb, conf=self.confidence, verbose=False)
-                centers = self.Quatfromangle(results)
+                centers = self.QuatFromLongEdge(results)
                 Id_list = results[0].obb.cls # doesnt change
                 Id_list = [int(x) for x in Id_list.tolist()] # its [3]
                 # self.node.get_logger().info(f'Id list is {Id_list}')
@@ -346,8 +347,8 @@ class Mapper:
                 cv.imshow("Train Detector", annotated_frame)
                 cv.waitKey(1)
                 
-            except Exception as e:
-                self.node.get_logger().error(f"Error processing frame: {e}")
+            # except Exception as e:
+            #     self.node.get_logger().error(f"Error processing frame: {e}")
 
     def buffer_carpose(self, center, cartype, cv_img_depth, t_base):
         '''Add a detected car to the buffer, doing all the transforms and stuff'''
@@ -468,58 +469,44 @@ class Mapper:
             center_quat_list.append((X_middle, Y_middle, quat))
 
         return center_quat_list
-    def Quatfromangle(self, result):
+    
+    def QuatFromLongEdge(self, result):
         '''Calculating angle from long edge of the box.'''
         # Get corners from the bounding box, will be a tensor object
-        center_quat_list = []
-        #&&&&&&& Citation $$$$$$$$$
-        #  https://www.robotexchange.io/t/how-to-use-orientated-bounding-boxes-obb-using-yolo/3049
-        obb = result[0].obb
+        centerslist = []
 
-        result_xywhr = obb.xywhr
-        num_objects = result_xywhr.shape[0]
-        for i in range(num_objects):
-            corners_tensor = result[0].obb.xyxyxyxy[0]     # now shape [4,2]
-            corners = corners_tensor.cpu().numpy()     # numpy array [4,2]
+        logged = False
 
-        p1, p2, p3, p4 = corners
+        for corners_tensor in result[0].obb.xyxyxyxy:
 
-        # --- Compute center of the OBB ---
-        center_x = float(corners[:, 0].mean())
-        center_y = float(corners[:, 1].mean())
+            corners = corners_tensor.cpu().numpy()      # numpy array [4,2]
 
-        # --- Determine car orientation from the longest edge ---
-        len12 = np.linalg.norm(p2 - p1)
-        len23 = np.linalg.norm(p3 - p2)
+            p1, p2, p3, p4 = corners
 
-        if len12 > len23:
-            A, B = p1, p2
-        else:
-            A, B = p2, p3
+            # --- Compute center of the OBB ---
+            center_x = float(corners[:, 0].mean())
+            center_y = float(corners[:, 1].mean())
 
-        # --- Compute yaw angle ---
-        dx = B[0] - A[0]
-        dy = B[1] - A[1]
+            # --- Determine car orientation from the longest edge ---
+            len12 = np.linalg.norm(p2 - p1)
+            len23 = np.linalg.norm(p3 - p2)
 
-        yaw = math.atan2(dy, dx)
-        if yaw < 0:
-            yaw += 2 * math.pi   # normalize to [0,2π)
+            if len12 > len23:
+                A, B = p1, p2
+            else:
+                A, B = p2, p3
 
-        # --- Convert yaw to quaternion ---
-        half = yaw / 2.0
-        qx = 0.0
-        qy = 0.0
-        qz = math.sin(half)
-        qw = math.cos(half)
+            # --- Compute yaw angle ---
+            dx = B[0] - A[0]
+            dy = B[1] - A[1]
 
-        quat = [qx, qy, qz, qw]
-        center = [center_x, center_y, quat]
+            yaw = math.atan2(dy, dx)
+            if yaw < 0:
+                yaw += 2 * math.pi   # normalize to [0,2π)
 
-        return center
+            # --- Convert yaw to quaternion ---
+            quat = R.from_euler('zxy', [yaw + math.pi/2, math.pi, 0]).as_quat()
 
+            centerslist.append([center_x, center_y, quat])
 
-
-
-
-
-
+        return centerslist
