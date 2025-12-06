@@ -12,6 +12,8 @@ from tf2_ros.transform_broadcaster import (
 
 from copy import deepcopy
 
+from time import sleep
+
 from motion_planning.motionplanninginterface import MotionPlanningInterface
 
 from rclpy.node import Node
@@ -95,7 +97,7 @@ class Railer:
                 execImmediately=True
             )
             self.conductor.get_logger().info('opening gripper')
-            await self.interface.Planner.open_gripper()
+            await self.interface.Planner.operate_gripper(width=.06)
 
             carPickupPose = deepcopy(reportedCarPose)
 
@@ -114,58 +116,70 @@ class Railer:
                 carPrePickupPose,
                 execImmediately=True
             )
-            return
-            
 
-            # Third: get the target spot of the car
-            trackfraction = i / (len(cars) + 1)
+            sleep(1)
 
-            trackoffsetlen = tracklen * trackfraction
-
-            trackOffsetPose = PoseStamped()
-            trackOffsetPose.header.frame_id = trackframe
-            trackOffsetPose.header.stamp = self.node.get_clock().now().to_msg()
-            trackOffsetPose.pose.position.x = trackoffsetlen
-            trackOffsetPose.pose.position.z = car['grabHeight']
-            trackOffsetPose.pose.orientation = Quaternion(
-                x=1.0, y=0.0, z=0.0, w=0.0
-            )
-            self.conductor.get_logger().info("Moving to track pose")
-            baseFrameTrackPoseST: PoseStamped = (
-                self.conductor.tf_buffer.transform(trackOffsetPose, 'base')
-            )
-            x = baseFrameTrackPoseST.pose.position.x
-            y = baseFrameTrackPoseST.pose.position.y
-            z = baseFrameTrackPoseST.pose.position.z
-            qz = baseFrameTrackPoseST.pose.orientation.x
-            qy = baseFrameTrackPoseST.pose.orientation.y 
-            qz = baseFrameTrackPoseST.pose.orientation.z
-            qw = baseFrameTrackPoseST.pose.orientation.w
-
-            baseFrameTrackPosePreDropoff = Pose()
-            baseFrameTrackPosePreDropoff.position.x = x
-            baseFrameTrackPosePreDropoff.position.y = y
-            baseFrameTrackPosePreDropoff.position.z = z + 0.2
-            baseFrameTrackPosePreDropoff.orientation.x = qx
-            baseFrameTrackPosePreDropoff.orientation.y = qy
-            baseFrameTrackPosePreDropoff.orientation.z = qz
-            baseFrameTrackPosePreDropoff.orientation.w = qw
-
-            # baseFrameTrackPosePreDropoff = baseFrameTrackPoseST
-            # baseFrameTrackPosePreDropoff.pose.position.z = (
-            #     baseFrameTrackPoseST.pose.position.z
-            # )
-            self.conductor.get_logger().info(
-                f'planning path to pos {baseFrameTrackPosePreDropoff.position.x}, {baseFrameTrackPosePreDropoff.position.y}, {baseFrameTrackPosePreDropoff.position.z}')
             await self.interface.Planner.planPathToPoseMsg(
-                baseFrameTrackPosePreDropoff,
+                carPickupPose,
                 execImmediately=True
             )
 
-            await self.interface.Planner.planPathToPoseMsg(baseFrameTrackPoseST)
+            await self.interface.Planner.operate_gripper(width=.06)
 
-            await self.interface.Planner.open_gripper()
-            self.interface.scene.Detach(car['frame'])
+            await self.interface.Planner.planPathToPoseMsg(
+                carPrePickupPose,
+                execImmediately=True
+            )
+
+            # # Third: get the target spot of the car
+            # trackfraction = i / (len(cars) + 1)
+
+            # trackoffsetlen = tracklen * trackfraction
+
+            # trackOffsetPose = PoseStamped()
+            # trackOffsetPose.header.frame_id = trackframe
+            # trackOffsetPose.header.stamp = self.node.get_clock().now().to_msg()
+            # trackOffsetPose.pose.position.x = trackoffsetlen
+            # trackOffsetPose.pose.position.z = car['grabHeight']
+            # trackOffsetPose.pose.orientation = Quaternion(
+            #     x=1.0, y=0.0, z=0.0, w=0.0
+            # )
+            # self.conductor.get_logger().info("Moving to track pose")
+            # baseFrameTrackPoseST: PoseStamped = (
+            #     self.conductor.tf_buffer.transform(trackOffsetPose, 'base')
+            # )
+            # x = baseFrameTrackPoseST.pose.position.x
+            # y = baseFrameTrackPoseST.pose.position.y
+            # z = baseFrameTrackPoseST.pose.position.z
+            # qz = baseFrameTrackPoseST.pose.orientation.x
+            # qy = baseFrameTrackPoseST.pose.orientation.y 
+            # qz = baseFrameTrackPoseST.pose.orientation.z
+            # qw = baseFrameTrackPoseST.pose.orientation.w
+
+            # baseFrameTrackPosePreDropoff = Pose()
+            # baseFrameTrackPosePreDropoff.position.x = x
+            # baseFrameTrackPosePreDropoff.position.y = y
+            # baseFrameTrackPosePreDropoff.position.z = z + 0.2
+            # baseFrameTrackPosePreDropoff.orientation.x = qx
+            # baseFrameTrackPosePreDropoff.orientation.y = qy
+            # baseFrameTrackPosePreDropoff.orientation.z = qz
+            # baseFrameTrackPosePreDropoff.orientation.w = qw
+
+            # # baseFrameTrackPosePreDropoff = baseFrameTrackPoseST
+            # # baseFrameTrackPosePreDropoff.pose.position.z = (
+            # #     baseFrameTrackPoseST.pose.position.z
+            # # )
+            # self.conductor.get_logger().info(
+            #     f'planning path to pos {baseFrameTrackPosePreDropoff.position.x}, {baseFrameTrackPosePreDropoff.position.y}, {baseFrameTrackPosePreDropoff.position.z}')
+            # await self.interface.Planner.planPathToPoseMsg(
+            #     baseFrameTrackPosePreDropoff,
+            #     execImmediately=True
+            # )
+
+            # await self.interface.Planner.planPathToPoseMsg(baseFrameTrackPoseST)
+
+            # await self.interface.Planner.open_gripper()
+            # self.interface.scene.Detach(car['frame'])
 
         pass
     def genCarInfo(
