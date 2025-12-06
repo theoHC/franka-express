@@ -261,7 +261,7 @@ class Mapper:
         outPose = Pose()
         outPose.position = Point(x=avgtrans[0], y=avgtrans[1], z=avgtrans[2])
 
-        outPose.orientation = Quaternion(x=avgq[0], y=avgq[1], z=avgq[2], w=avgq[3])
+        outPose.orientation = Quaternion(x=carloc[0][3], y=carloc[0][4], z=carloc[0][5], w=carloc[0][6])
 
         return outPose
 
