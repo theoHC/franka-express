@@ -212,15 +212,20 @@ class Mapper:
             # self.node.get_logger().info('still looking for scans')
             # self.node.get_logger().info(f'obj points buffer is {self.getLenOfOPB()}')
 
+        keysToPop = []
+
         self.node.get_logger().info(f'output dict is {self.objpointsbuffer}')
         for key, plist in self.objpointsbuffer.items():
             # Pick the first quaternion and use that in pose
             self.node.get_logger().info('Looping through dict')
             #Ignore everything that isn't the car we want
             if key != car :
-                self.objpointsbuffer.pop(key, None)
+                keysToPop.append(key)
             else:
                 pose = self.carloc_averager(plist)
+        
+        for key in keysToPop:
+            self.objpointsbuffer.pop(key, None)
 
         reportedTransform = TransformStamped()
         reportedTransform.header.stamp = self.node.get_clock().now().to_msg()
