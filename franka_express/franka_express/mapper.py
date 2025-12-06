@@ -328,7 +328,7 @@ class Mapper:
         # Results is a 9 vector with the train class ID and the x,y of the corners
         return results
 
-    def track_detector(self, image):
+    def track_detector(self, poses):
         # Andnet working on this
         pass
 
