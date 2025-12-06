@@ -334,7 +334,7 @@ class Mapper:
                 cv_img_rgb = self.bridge.imgmsg_to_cv2(img, desired_encoding="bgr8")
                 cv_img_depth = self.bridge.imgmsg_to_cv2(depth, desired_encoding="passthrough")
                 results = self.model(cv_img_rgb, conf=self.confidence, verbose=False)
-                centers = self.Quatfromangle(results)
+                centers = self.QuatFromLongEdge(results)
                 Id_list = results[0].obb.cls # doesnt change
                 Id_list = [int(x) for x in Id_list.tolist()] # its [3]
                 # self.node.get_logger().info(f'Id list is {Id_list}')
@@ -356,6 +356,7 @@ class Mapper:
 
     def buffer_carpose(self, center, cartype, cv_img_depth, t_base):
         '''Add a detected car to the buffer, doing all the transforms and stuff'''
+        self.node.get_logger().info(f'{type(center)}')
         cx, cy, quat = center
 
         depth = cv_img_depth[int(cy), int(cx)] / 1000.0
@@ -473,7 +474,8 @@ class Mapper:
             center_quat_list.append((X_middle, Y_middle, quat))
 
         return center_quat_list
-    def Quatfromangle(self, result):
+    
+    def QuatFromLongEdge(self, result):
         '''Calculating angle from long edge of the box.'''
         # Get corners from the bounding box, will be a tensor object
         corners_tensor = result[0].obb.xyxyxyxy[0]     # now shape [4,2]
@@ -503,19 +505,5 @@ class Mapper:
             yaw += 2 * math.pi   # normalize to [0,2π)
 
         # --- Convert yaw to quaternion ---
-        half = yaw / 2.0
-        qx = 0.0
-        qy = 0.0
-        qz = math.sin(half)
-        qw = math.cos(half)
-
-        quat = [qx, qy, qz, qw]
-
-        return (center_x, center_y, quat)
-
-
-
-
-
-
-
+        quat = R.from_euler('zxy', [yaw, 180, 0], degrees=True).as_quat()
+        return [center_x, center_y, quat]
