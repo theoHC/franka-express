@@ -3,7 +3,7 @@ from enum import Enum, auto
 import rclpy
 from rclpy.node import Node
 from rclpy.callback_groups import MutuallyExclusiveCallbackGroup
-from tf2_geometry_msgs import do_transform_point
+from tf2_geometry_msgs import do_transform_point, do_transform_pose
 from tf2_ros import LookupException, ConnectivityException, ExtrapolationException
 from tf2_ros.transform_broadcaster import (
     TransformBroadcaster,
@@ -20,7 +20,7 @@ from ultralytics import YOLO
 from sensor_msgs.msg import Image, CameraInfo
 from message_filters import TimeSynchronizer, ApproximateTimeSynchronizer, Subscriber
 import math
-from tf_transformations import quaternion_from_euler
+from scipy.spatial.transform import Rotation as R
 class State(Enum):
     Idle = auto(),
     Scan = auto(),
@@ -41,7 +41,6 @@ class Mapper:
         self.delay_scene = self.node.create_timer(6.0, self.set_scene)
         self.bridge = CvBridge()
 
-        self.detecting_trains = False # Set to true when we want to use the image pipeline
         self.train_cars_dict = {} # What will be sent to railer
         self.results_for_averaging = []
         # Declare a ROS parameter for confidence threshold
@@ -89,6 +88,8 @@ class Mapper:
         self.state = State.Idle
         #Dict from class to points in the Base frame
         self.objpointsbuffer = {}
+
+        self.dobuffer = True
 
 
     def set_scene(self):
@@ -211,34 +212,32 @@ class Mapper:
             # self.node.get_logger().info('still looking for scans')
             # self.node.get_logger().info(f'obj points buffer is {self.getLenOfOPB()}')
 
-        outDict = {}
         self.node.get_logger().info(f'output dict is {self.objpointsbuffer}')
         for key, plist in self.objpointsbuffer.items():
             # Pick the first quaternion and use that in pose
             self.node.get_logger().info('Looping through dict')
-            #If we have less than 10 of a class, presume them to be incidental false IDs
-            if len(plist) < 10 :
+            #Ignore everything that isn't the car we want
+            if key != car :
                 self.objpointsbuffer.pop(key, None)
             else:
                 pose = self.carloc_averager(plist)
-                # avgp = np.mean(plist, axis=0)
 
-                # outDict[key] = avgp
-        # for key, olist in self.objorientbuffer.items():
-        #     outorientDict = olist
-        # pose = Pose()
-        # pose.position.x = outDict[car][0]
-        # pose.position.y = outDict[car][1]
-        # pose.position.z = outDict[car][2]
-        # pose.orientation.x = outDict[car][3]
-        # pose.orientation.y = outDict[car][4]
-        # pose.orientation.z = outDict[car][5]
-        # pose.orientation.w = outDict[car][6]
+        reportedTransform = TransformStamped()
+        reportedTransform.header.stamp = self.node.get_clock().now().to_msg()
+        reportedTransform.header.frame_id = 'base'
+        reportedTransform.child_frame_id = f'averaged car {car}'
+        reportedTransform.transform.translation.x = pose.position.x
+        reportedTransform.transform.translation.y = pose.position.y
+        reportedTransform.transform.translation.z = pose.position.z
+        reportedTransform.transform.rotation.x = pose.orientation.x
+        reportedTransform.transform.rotation.y = pose.orientation.y
+        reportedTransform.transform.rotation.z = pose.orientation.z
+        reportedTransform.transform.rotation.w = pose.orientation.w
+        self.tf_broadcaster.sendTransform(reportedTransform)
+
         self.state = State.Idle
         # Still need to rotate the axis
         return pose
-
-        
 
     def carloc_averager(self, carlocs):
 
@@ -308,9 +307,6 @@ class Mapper:
         results = self.model(image, conf=self.confidence, verbose=False)
         print(results)
         # Results is a 9 vector with the train class ID and the x,y of the corners
-        # Draw Bounding Boxes
-        # if self.detecting_trains:
-        #     self.results_for_averaging.append(results)
         return results
 
     def track_detector(self, image):
@@ -320,7 +316,7 @@ class Mapper:
     def scan_scene(self, depth, img):
         '''Is called constantly, gets depth image from'''
         
-        if self.state == State.Scan:
+        if self.state != State.Idle:
             try:
                 t_base: TransformStamped = self.tf_buffer.lookup_transform(
                     'fer_link0',
@@ -330,6 +326,8 @@ class Mapper:
                 )
             except (LookupException, ConnectivityException, ExtrapolationException) as e:
                 self.node.get_logger().warn(f'TF wait: {e}')
+
+        if self.state == State.Scan or self.state == State.Car:
             try:
                 cv_img_rgb = self.bridge.imgmsg_to_cv2(img, desired_encoding="bgr8")
                 cv_img_depth = self.bridge.imgmsg_to_cv2(depth, desired_encoding="passthrough")
@@ -338,36 +336,9 @@ class Mapper:
                 Id_list = results[0].obb.cls # doesnt change
                 Id_list = [int(x) for x in Id_list.tolist()] # its [3]
                 # self.node.get_logger().info(f'Id list is {Id_list}')
-                i = 0
-                for cx, cy, quat in centers:
-                    depth = cv_img_depth[int(cy), int(cx)] / 1000.0
-                    X = (cx - self.cx) * depth/ self.fx
-                    Y = (cy - self.cy) * depth/ self.fy
-                    car_point = PointStamped()
-                    car_point.header.stamp = self.node.get_clock().now
-                    car_point.point.x = X
-                    car_point.point.y = Y
-                    car_point.point.z = depth
-                    car_point_base = do_transform_point(car_point, t_base)
-                    car_point_frame = TransformStamped()
-                    car_point_frame.header.stamp = self.node.get_clock().now().to_msg()
-                    car_point_frame.header.frame_id = 'fer_link0'
-                    car_point_frame.child_frame_id = f'car_frame_{Id_list[i]}'
-                    car_point_frame.transform.translation.x = car_point_base.point.x
-                    car_point_frame.transform.translation.y = car_point_base.point.y
-                    car_point_frame.transform.translation.z = car_point_base.point.z
-                    car_point_frame.transform.rotation.x = quat[0]
-                    car_point_frame.transform.rotation.y = quat[1]
-                    car_point_frame.transform.rotation.z = quat[2]
-                    car_point_frame.transform.rotation.w = quat[3]
-                    car_point_list = np.array([[car_point_base.point.x,
-                                                car_point_base.point.y,
-                                                car_point_base.point.z]])
-                    # create a dict for each car
-                    if Id_list[i] in self.objpointsbuffer:
-                        self.objpointsbuffer[Id_list[i]] = np.vstack((self.objpointsbuffer[Id_list[i]], car_point_list))
-                    else:
-                        self.objpointsbuffer[Id_list[i]] = car_point_list
+
+                for i, center in enumerate(centers):
+                    self.buffer_carpose(center, Id_list[i], cv_img_depth, t_base)
 
                 # self.node.get_logger().info(f"names are {results[0].names}")
                 corners = results[0].obb.xyxyxyxy # Grabs a tensor of pixel coordinate positions
@@ -380,71 +351,63 @@ class Mapper:
                 
             except Exception as e:
                 self.node.get_logger().error(f"Error processing frame: {e}")
-            self.detecting_trains = False
-        elif self.state == State.Car:
-            try:
-                t_base: TransformStamped = self.tf_buffer.lookup_transform(
-                    'fer_link0',
-                    'camera_color_optical_frame',
-                    rclpy.time.Time(),
-                    # timeout=rclpy.duration.Duration(seconds=1)
-                )
-            except (LookupException, ConnectivityException, ExtrapolationException) as e:
-                self.node.get_logger().warn(f'TF wait: {e}')
-            try:
-                cv_img_rgb = self.bridge.imgmsg_to_cv2(img, desired_encoding="bgr8")
-                cv_img_depth = self.bridge.imgmsg_to_cv2(depth, desired_encoding="passthrough")
-                results = self.model(cv_img_rgb, conf=self.confidence, verbose=False)
-                center = self.QuatFromBoundingBox(results)
-                Id = results[0].obb.cls # doesnt change
-                Id = [int(x) for x in Id.tolist()] # its [3]
-                for cx, cy, quat in center:
-                    depth = cv_img_depth[int(cy), int(cx)] / 1000.0
-                    X = (cx - self.cx) * depth/ self.fx
-                    Y = (cy - self.cy) * depth/ self.fy
-                    car_point = PointStamped()
-                    car_point.header.stamp = self.node.get_clock().now
-                    car_point.point.x = X
-                    car_point.point.y = Y
-                    car_point.point.z = depth
-                    car_point_base = do_transform_point(car_point, t_base)
-                    car_pose = Pose()
-                    car_pose.position.x = car_point_base.point.x
-                    car_pose.position.y = car_point_base.point.y
-                    car_pose.position.z = car_point_base.point.z
-                    car_pose.orientation.x = quat[0]
-                    car_pose.orientation.y = quat[1]
-                    car_pose.orientation.z = quat[2]
-                    car_pose.orientation.w = quat[3]
-                    car_pose_list = np.array([[car_pose.position.x,
-                                                car_pose.position.y,
-                                                car_pose.position.z,
-                                                car_pose.orientation.x,
-                                                car_pose.orientation.y,
-                                                car_pose.orientation.z,
-                                                car_pose.orientation.w
-                                                ]])
-                    # car_pose_orient_list = np.array([
-                    #     car_pose.orientation.x,
-                    #     car_pose.orientation.y,
-                    #     car_pose.orientation.z,
-                    #     car_pose.orientation.w
-                    # ])
-                    # create a dict for each car
-                    if Id[0] in self.objpointsbuffer:
-                        self.objpointsbuffer[Id[0]] = np.vstack((self.objpointsbuffer[Id[0]], car_pose_list))
-                    else:
-                        self.objpointsbuffer[Id[0]] = car_pose_list
-                        # self.objorientbuffer[Id[0]] = car_pose_orient_list
-                annotated_frame = results[0].plot()
-                cv.imshow("Train Detector", annotated_frame)
-                cv.waitKey(1)
-            except Exception as e:
-                self.node.get_logger().error(f"Error processing frame: {e}")
+
+    def buffer_carpose(self, center, cartype, cv_img_depth, t_base):
+        '''Add a detected car to the buffer, doing all the transforms and stuff'''
+        cx, cy, quat = center
+
+        depth = cv_img_depth[int(cy), int(cx)] / 1000.0
+        X = (cx - self.cx) * depth/ self.fx
+        Y = (cy - self.cy) * depth/ self.fy
+
+        car_pose = Pose()
+        car_pose.position.x = X
+        car_pose.position.y = Y
+        car_pose.position.z = depth
+        # car_pose.orientation.x = quat[0]
+        # car_pose.orientation.y = quat[1]
+        # car_pose.orientation.z = quat[2]
+        # car_pose.orientation.w = quat[3]
+        car_pose_base = do_transform_pose(car_pose, t_base)
+
+        #Publish the detected position on the tf tree
+        car_point_frame = TransformStamped()
+        car_point_frame.header.stamp = self.node.get_clock().now().to_msg()
+        car_point_frame.header.frame_id = 'fer_link0'
+        car_point_frame.child_frame_id = f'car_frame_{cartype}'
+        car_point_frame.transform.translation.x = car_pose_base.position.x
+        car_point_frame.transform.translation.y = car_pose_base.position.y
+        car_point_frame.transform.translation.z = car_pose_base.position.z
+        car_point_frame.transform.rotation.x = quat[0]
+        car_point_frame.transform.rotation.y = quat[1]
+        car_point_frame.transform.rotation.z = quat[2]
+        car_point_frame.transform.rotation.w = quat[3]
+        self.tf_broadcaster.sendTransform(car_point_frame)
+
+        # Original quaternion
+        orig = R.from_quat([quat[0],
+                            quat[1],
+                            quat[2],
+                            quat[3]
+                            ])
+
+        # self.node.get_logger().info(f'Buffered rot: {R.to_euler(orig)[2]}')
 
 
-    def scan_train(self):
-        pass
+        car_pose_list = np.array([[car_pose_base.position.x,
+                                    car_pose_base.position.y,
+                                    car_pose_base.position.z,
+                                    car_pose_base.orientation.x,
+                                    car_pose_base.orientation.y,
+                                    car_pose_base.orientation.z,
+                                    car_pose_base.orientation.w
+                                    ]])
+        # create a dict for each car
+        if self.dobuffer :
+            if cartype in self.objpointsbuffer:
+                self.objpointsbuffer[cartype] = np.vstack((self.objpointsbuffer[cartype], car_pose_list))
+            else:
+                self.objpointsbuffer[cartype] = car_pose_list
 
     def center_from_bounding_box(self, vector):
         '''Takes in an 8 vector of the x,y of the four corners.'''
@@ -485,21 +448,26 @@ class Mapper:
         #&&&&&&& Citation $$$$$$$$$
         #  https://www.robotexchange.io/t/how-to-use-orientated-bounding-boxes-obb-using-yolo/3049
         obb = result[0].obb
-        # self.node.get_logger().info(f'obb is {obb}')
 
         result_xywhr = obb.xywhr
         num_objects = result_xywhr.shape[0]
         for i in range(num_objects):
             X_middle = int(result_xywhr[i][0].item())
             Y_middle = int(result_xywhr[i][1].item())
-            # self.node.get_logger().info(f'X and Y are {X_middle} {Y_middle}')
 
             rotation = result_xywhr[i][4].item()
-            self.node.get_logger().info(f'rotation is {rotation}')
             rotation = float(rotation * 90 / math.pi)
             self.node.get_logger().info(f'rotation(degrees) is {rotation}')
-            # self.node.get_logger().info(f'rotation is {rotation}')
-            quat = quaternion_from_euler(0, 0, rotation)
+
+            w = result_xywhr[i][2].item()
+            h = result_xywhr[i][3].item()
+
+            # avoids the rolover in rotations
+            if w > h :
+                rotation -= 90.
+                pass
+
+            quat = R.from_euler('zxy', [rotation, 180, 0], degrees=True).as_quat()
             center_quat_list.append((X_middle, Y_middle, quat))
 
         return center_quat_list

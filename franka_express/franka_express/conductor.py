@@ -54,7 +54,10 @@ class Conductor(Node):
         self.railer = railer.Railer(self, self.interface)
         self.create_service(Empty, '/choochoo', self.doTrainStuff, callback_group=self.cbgroup)
         self.delay_clearing = self.create_timer(5.0, self.clear_scene)
-        # self.set_scene = self.create_timer(4.0, self.load_scene)
+        
+        self.create_service(Empty, '/scanscene', self.scanscene_callback, callback_group=self.cbgroup)
+
+
     # Citation CHAT GPT
     def clear_scene(self):
         '''Clears the scene after a delay.'''
@@ -78,6 +81,17 @@ class Conductor(Node):
         self.get_logger().info(f'car dict is {car_dict}')
         await self.railer.rail(car_dict, None, None)
         return response
+
+    async def scanscene_callback(self, req, res):
+        """Testing function to initiate the scanning of the car"""
+        if self.mapper.state == mapper.State.Idle:
+            self.mapper.state = mapper.State.Scan
+            self.mapper.dobuffer = False
+        else :
+            self.mapper.state = mapper.State.Idle
+            self.mapper.dobuffer = True
+
+        return res
 
     def genCarApproxTag(
         self,
