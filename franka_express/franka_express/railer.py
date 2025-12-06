@@ -82,6 +82,7 @@ class Railer:
 
             reportedCarPose = self.conductor.mapper.Yolo_Scan_Car(car) # pose
             reportedCarPose: Pose
+            reportedCarPose.position.z += .0345 #Custom EE offset
             self.conductor.get_logger().info(f'reported car pose is {reportedCarPose.orientation}')
 
             #Pose before going in for the grab
@@ -97,7 +98,7 @@ class Railer:
                 execImmediately=True
             )
             self.conductor.get_logger().info('opening gripper')
-            await self.interface.Planner.operate_gripper(width=.06)
+            await self.railer_gripperop(width=.06)
 
             carPickupPose = deepcopy(reportedCarPose)
 
@@ -110,7 +111,7 @@ class Railer:
                 execImmediately=True
             )
 
-            await self.interface.Planner.operate_gripper(width=carinfo['width'])
+            await self.railer_gripperop(width=carinfo['width'])
 
             await self.interface.Planner.planPathToPoseMsg(
                 carPrePickupPose,
@@ -124,7 +125,7 @@ class Railer:
                 execImmediately=True
             )
 
-            await self.interface.Planner.operate_gripper(width=.06)
+            await self.railer_gripperop(width=.06)
 
             await self.interface.Planner.planPathToPoseMsg(
                 carPrePickupPose,
@@ -182,6 +183,7 @@ class Railer:
             # self.interface.scene.Detach(car['frame'])
 
         pass
+
     def genCarInfo(
         self,
         width: float,
@@ -208,3 +210,8 @@ class Railer:
             'carHeight': carHeight,
             'hasBogies': hasBogies,
         }
+
+    async def railer_gripperop(self, width):
+        realwidth = width - .014
+        await self.interface.Planner.operate_gripper_move(width=realwidth)
+

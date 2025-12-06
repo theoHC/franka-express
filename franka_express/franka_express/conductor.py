@@ -20,6 +20,7 @@ from tf2_ros import (
 from franka_express import mapper, railer
 
 from std_srvs.srv import Empty
+from std_msgs.msg import Float64
 from std_srvs.srv import Trigger
 
 
@@ -57,6 +58,9 @@ class Conductor(Node):
         
         self.create_service(Empty, '/scanscene', self.scanscene_callback, callback_group=self.cbgroup)
 
+        self.create_subscription(Float64, '/carpinchtest', self.carpinchtest_callback, callback_group=self.cbgroup, qos_profile=10)
+        self.pinched = False
+
     # Citation CHAT GPT
     def clear_scene(self):
         '''Clears the scene after a delay.'''
@@ -91,6 +95,9 @@ class Conductor(Node):
             self.mapper.dobuffer = True
 
         return res
+    
+    async def carpinchtest_callback(self, width: Float64):
+        await self.railer.railer_gripperop(width.data)
 
     def genCarApproxTag(
         self,

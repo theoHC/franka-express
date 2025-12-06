@@ -177,18 +177,18 @@ class Mapper:
             else:
                 avgp = np.mean(plist, axis=0)
                 # Grab x,y,and z from this list
-                car_id = key
-                car_dict = self.node.railer.carMeasurements[car_id]
+                # car_id = key
+                # car_dict = self.node.railer.carMeasurements[car_id]
                 outDict[key] = avgp
-                self.interface.scene.AddBox(
-                    avgp[0],
-                    avgp[1],
-                    avgp[2],
-                    car_dict['length'],
-                    car_dict['width'],
-                    car_dict['height'],
-                    car_id
-                )
+                # self.interface.scene.AddBox(
+                #     avgp[0],
+                #     avgp[1],
+                #     avgp[2],
+                #     car_dict['length'],
+                #     car_dict['width'],
+                #     car_dict['height'],
+                #     car_id
+                # )
 
         self.state = State.Idle
         # Add collision object for the train car
