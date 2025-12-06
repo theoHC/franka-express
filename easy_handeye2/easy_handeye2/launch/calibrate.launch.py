@@ -11,7 +11,7 @@ from easy_handeye2.common_launch import arg_calibration_type, arg_tracking_base_
 
 
 def generate_launch_description():
-    arg_name = DeclareLaunchArgument('name')
+    arg_name = DeclareLaunchArgument('name', default_value="calibrationpublisher",description="Name of calibration")
 
     # ArUco parameters
     aruco_params = os.path.join(

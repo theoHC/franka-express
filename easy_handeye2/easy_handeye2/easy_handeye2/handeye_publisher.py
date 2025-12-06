@@ -33,14 +33,17 @@ class HandeyePublisher(rclpy.node.Node):
 
     def start_publishing(self):
         """Start the actual publishing timer after 5 seconds."""
+        self.get_logger().info("start publish calibration")
         self.start_timer.cancel()              
         self.timer = self.create_timer(0.1, self.publish_calibration)
+
 
     def publish_calibration(self):
         '''Publish the calibration transform repeatedly and exit after 100 publishes.'''
 
         if self.publish_count >= 100:      
-            rclpy.shutdown()             
+            # rclpy.shutdown()
+            return             
 
         self.calibration = load_calibration(self.name)
         parameters = self.calibration.parameters
@@ -56,6 +59,7 @@ class HandeyePublisher(rclpy.node.Node):
         self.static_transformStamped.transform = self.calibration.transform
 
         self.broadcaster.sendTransform(self.static_transformStamped)
+        # self.get_logger().info("published calibration")
 
         self.publish_count += 1    
 

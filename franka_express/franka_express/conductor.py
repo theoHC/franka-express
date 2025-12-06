@@ -39,22 +39,24 @@ class Conductor(Node):
             vel_factor=0.045,
             max_cart_speed=0.2,
         )
-        self.marker_frames = ['aruco_marker_8', 'aruco_marker_6']
+        self.marker_frames = ['aruco_marker_6']
         self.cbgroup = MutuallyExclusiveCallbackGroup()
 
         self.tf_buffer = tf2_ros.Buffer()
 
         self.tf_listener = tf2_ros.TransformListener(self.tf_buffer, self)
-        self.create_service(Empty, '/choochoo', self.doTrainStuff, callback_group=self.cbgroup)
+        
 
         # Create service for cleaning the scene
         self.clean_client = self.create_client(Trigger, "/clean_scene")
 
         self.mapper = mapper.Mapper(self, self.interface)
         self.railer = railer.Railer(self, self.interface)
-
+        self.create_service(Empty, '/choochoo', self.doTrainStuff, callback_group=self.cbgroup)
         self.delay_clearing = self.create_timer(5.0, self.clear_scene)
-        # self.set_scene = self.create_timer(4.0, self.load_scene)
+        
+        self.create_service(Empty, '/scanscene', self.scanscene_callback, callback_group=self.cbgroup)
+
     # Citation CHAT GPT
     def clear_scene(self):
         '''Clears the scene after a delay.'''
@@ -70,12 +72,25 @@ class Conductor(Node):
 
     async def doTrainStuff(self, request, response):
         """Do all the train stuff."""
-        _, track_frame, tracklen = await self.mapper.arucomap(
-            self.marker_frames
-        )
-        car_dict_list = await self.mapper.Yolo_Scan_Scene()
-        await self.railer.rail(car_dict_list, track_frame, tracklen)
+        self.get_logger().info("starting to do train stuff")
+        # track_frame, tracklen = await self.mapper.arucomap(
+        #     self.marker_frames
+        # )
+        car_dict = await self.mapper.Yolo_Scan_Scene()
+        self.get_logger().info(f'car dict is {car_dict}')
+        await self.railer.rail(car_dict, None, None)
         return response
+
+    async def scanscene_callback(self, req, res):
+        """Testing function to initiate the scanning of the car"""
+        if self.mapper.state == mapper.State.Idle:
+            self.mapper.state = mapper.State.Scan
+            self.mapper.dobuffer = False
+        else :
+            self.mapper.state = mapper.State.Idle
+            self.mapper.dobuffer = True
+
+        return res
 
     def genCarApproxTag(
         self,
@@ -87,7 +102,6 @@ class Conductor(Node):
             'type': type,
             'approxpoint': approxpoint
         }
-
 
 def main(args=None):
     """User Node."""

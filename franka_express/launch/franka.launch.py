@@ -59,14 +59,6 @@ def generate_launch_description():
             ],
         )
     )
-    description.add_action(
-        Node(
-            package='franka_express',
-            executable='pick',
-            parameters=[yamlPath, {'scene': yamlPath}],
-        )
-    )
-
 
     # publish the transforms from calibration
     description.add_action(

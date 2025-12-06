@@ -80,15 +80,4 @@ def generate_launch_description():
         )
     )#align_depth.enable <- if we need the realsense itself to align frames in time
 
-
-    # # publish the transforms from calibration
-    # description.add_action(
-    #     Node(
-    #         package='easy_handeye2',
-    #         executable='handeye_publisher',
-    #     )
-    # )
-
-
-
     return description
