@@ -82,7 +82,7 @@ class Mapper:
         self.ts = ApproximateTimeSynchronizer([self.depth_sub, self.image_sub],
                                               10,
                                               slop=.05)
-        self.ts.registerCallback(self.scan_scene)
+        self.ts.registerCallback(self.image_callback)
 
 
         self.state = State.Idle
@@ -328,11 +328,11 @@ class Mapper:
         # Results is a 9 vector with the train class ID and the x,y of the corners
         return results
 
-    def track_detector(self, image):
+    def track_detector(self, poses):
         # Andnet working on this
         pass
 
-    def scan_scene(self, depth, img):
+    def image_callback(self, depth, img):
         '''Is called constantly, gets depth image from'''
         t_base = TransformStamped()
         
@@ -367,13 +367,18 @@ class Mapper:
             # except Exception as e:
             #     self.node.get_logger().error(f"Error processing frame: {e}")
 
+    def image_to_3d_coords(self, imx, imy, depthimg):
+        depth = depthimg[int(imy), int(imx)] / 1000.0
+        X = (imx - self.cx) * depth/ self.fx
+        Y = (imy - self.cy) * depth/ self.fy
+
+        return X, Y, depth
+
     def buffer_carpose(self, center, cartype, cv_img_depth, t_base):
         '''Add a detected car to the buffer, doing all the transforms and stuff'''
         cx, cy, quat = center
 
-        depth = cv_img_depth[int(cy), int(cx)] / 1000.0
-        X = (cx - self.cx) * depth/ self.fx
-        Y = (cy - self.cy) * depth/ self.fy
+        X, Y, depth = self.image_to_3d_coords(cx, cy, cv_img_depth)
 
         car_pose = Pose()
         car_pose.position.x = X

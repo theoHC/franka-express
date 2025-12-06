@@ -41,7 +41,8 @@ setup(
     entry_points={
         'console_scripts': [
             'trainhandler = franka_express.conductor:main',
-             'traindetector = franka_express.train_detector:main'
+             'traindetector = franka_express.train_detector:main',
+             'trackdetector = franka_express.track_detector:main'
         ],
     },
 )

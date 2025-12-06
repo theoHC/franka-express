@@ -35,9 +35,10 @@ class Railer:
         # 3: '40_ft_reefer', 4: '50_ft_t_boxcar', 5: '50ft_box_car', 6: 'control_knob',
         #  7: 'covered_hopper', 8: 'db_class191', 9: 'hydrogen_gas_car', 
         # 10: 'nyc_caboose', 11: 'three_bay_hopper', 12: 'two_axle_low_wall_gondola'}
+        # hard coding bogie height and bogie length since they are consistent across cars
         self.carMeasurements = {
-            3: self.genCarInfo(.0338, .0544, .01, .0182, 0.048, True),
-            10: self.genCarInfo(.033, .0504, .01, .0191, 0.055, True)
+            3: self.genCarInfo(.0338, .0544, .01, .0182, 0.048, True, 0.011, 0.03),
+            10: self.genCarInfo(.033, .0504, .01, .0191, 0.055, True, 0.011, 0.03)
         }
 
 
@@ -132,6 +133,20 @@ class Railer:
                 execImmediately=True
             )
 
+
+            # Start to grab bogies
+            await self.grab_bogie(carTrackRailedPose, car, front=True) # Get the track railed pose from the tf tree
+            # close gripper
+            await self.interface.Planner.operate_gripper(width=0.0287) # bogie width
+            # do some jiggling to get it on the track
+            
+            # open gripper again
+            await self.interface.Planner.operate_gripper(width=0.06)
+            await self.grab_bogie(carTrackRailedPose, car, front=False)
+            await self.interface.Planner.operate_gripper(width=0.0287)
+            # More jiggling 
+
+
             # # Third: get the target spot of the car
             # trackfraction = i / (len(cars) + 1)
 
@@ -183,6 +198,19 @@ class Railer:
             # self.interface.scene.Detach(car['frame'])
 
         pass
+    async def grab_bogie(self, pose: Pose, car, front = True):
+        '''Grab the bogie in the positive x direction of the car.
+        This assumes the bots current positiion is approximately in the center of the car
+        
+        '''
+        carinfo = self.carMeasurements[car]
+        if front == True:
+            fx = pose.position.x + (carinfo['length']/2 - carinfo['bogieLength']/2)
+        else: 
+            fx = pose.position.x - (carinfo['length']/2 + carinfo['bogieLength']/2)
+        fy = pose.position.y
+        fz = pose.position.z - (carinfo['carHeight']/2 + carinfo['bogieHeight'])
+        return fx, fy, fz
 
     def genCarInfo(
         self,
@@ -192,6 +220,8 @@ class Railer:
         placeHeight: float,
         carHeight: float,
         hasBogies: bool,
+        bogieHeight: float,
+        bogieLength: float
     ):
         """Generate a dict of car info.
         
