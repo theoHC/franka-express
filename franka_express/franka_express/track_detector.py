@@ -255,36 +255,6 @@ def stack_images_grid(images, labels, cols=6):
     return np.vstack(rows)
 
 
-def sort_tracks_by_height(tfs):
-    """
-    Splits TFs into Top and Bottom rails and sorts them Left-to-Right.
-    """
-    if not tfs:
-        return [], []
-
-    # Convert list of tuples to numpy array for easy filtering
-    data = np.array(tfs)
-
-    # Find the separating line (Average Y)
-    # In OpenCV: Smaller Y is Higher up, Larger Y is Lower down
-    y_values = data[:, 1]
-    threshold = np.mean(y_values)
-
-    # Split into two groups
-    top_group = data[y_values < threshold]
-    bottom_group = data[y_values >= threshold]
-
-    # Sort each group by X coordinate (Column 0) for clean pathing
-    if len(top_group) > 0:
-        top_group = top_group[top_group[:, 0].argsort()]
-    
-    if len(bottom_group) > 0:
-        bottom_group = bottom_group[bottom_group[:, 0].argsort()]
-
-    # Convert back to standard lists (tuples)
-    return top_group.tolist(), bottom_group.tolist()
-
-
 while True:
     for msg_data in read_ros2_messages(str(bag_path)):
         if msg_data.channel.topic == "/camera/camera/color/image_raw":
@@ -315,9 +285,6 @@ while True:
             
             tfs, segments, spline_curves = process_centerline_to_tfs(rail_centerline, marker_step)
 
-            top, bottom = sort_tracks_by_height(tfs)
-
-            
             if len(tfs) > 0:
                 tfs_np = np.array(tfs)
                 
