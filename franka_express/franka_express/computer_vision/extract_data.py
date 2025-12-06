@@ -51,8 +51,8 @@ def extract_frames(mcap_path, output_dir):
 
 if __name__ == "__main__":
     # Setup paths
-    DATA_ROOT = Path("/home/andnetdeboer/Documents/ME450Final_Ws/data")
-    OUTPUT_ROOT = Path("/home/andnetdeboer/Documents/ME450Final_Ws/src/final-project-north-western-northwestern/franka_express/franka_express/data")
+    DATA_ROOT = Path("/home/andnetdeboer/Documents/ME450Final_Ws/data/track")
+    OUTPUT_ROOT = Path("/home/andnetdeboer/Documents/ME450Final_Ws/src/final-project-north-western-northwestern/franka_express/franka_express/trackdata")
     
     # Process all mcap files
     for mcap_file in DATA_ROOT.rglob("*.mcap"):

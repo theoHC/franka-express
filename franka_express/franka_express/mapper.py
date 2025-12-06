@@ -320,7 +320,7 @@ class Mapper:
             #     X = (cx - self.cx) * depth/ self.fx
             #     Y = (cy - self.cy) * depth/ self.fy
             #     Id = Id_list[i]
-            car_point = 
+            # car_point = 
                 
                 
                 #self.node.get_logger().info(f'cx and cy and z are {X},{Y}, {depth} for id {Id}')
