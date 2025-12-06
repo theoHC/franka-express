@@ -30,8 +30,8 @@ class Railer:
         self.interface = interface
 
         self.carMeasurements = {
-            3: self.genCarInfo(.0338, .0544, .028, .0182, True),
-            10: self.genCarInfo(.033, .0504, .02, .0191, True)
+            3: self.genCarInfo(.0338, .0544, .01, .0182, True),
+            10: self.genCarInfo(.033, .0504, .01, .0191, True)
         }
 
     async def rail(self, cars, trackframe: str, tracklen: float):
@@ -81,7 +81,7 @@ class Railer:
             carPrePickupPose = deepcopy(reportedCarPose)
             self.conductor.get_logger().info(f'car pre pickup pose is {carPrePickupPose}')
 
-            carPrePickupPose.position.z += .7
+            carPrePickupPose.position.z += .07
 
             self.conductor.get_logger().info(f'pose is {carPrePickupPose}')
 
