@@ -285,9 +285,6 @@ while True:
             
             tfs, segments, spline_curves = process_centerline_to_tfs(rail_centerline, marker_step)
 
-            top, bottom = sort_tracks_by_height(tfs)
-
-            
             if len(tfs) > 0:
                 tfs_np = np.array(tfs)
                 
