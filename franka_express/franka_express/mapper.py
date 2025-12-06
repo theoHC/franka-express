@@ -176,10 +176,22 @@ class Mapper:
                 self.objpointsbuffer.pop(key, None)
             else:
                 avgp = np.mean(plist, axis=0)
-
+                # Grab x,y,and z from this list
+                car_id = key
+                car_dict = self.node.railer.carMeasurements[car_id]
                 outDict[key] = avgp
+                self.interface.scene.AddBox(
+                    avgp[0],
+                    avgp[1],
+                    avgp[2],
+                    car_dict['length'],
+                    car_dict['width'],
+                    car_dict['height'],
+                    car_id
+                )
 
         self.state = State.Idle
+        # Add collision object for the train car
 
         return outDict
 
@@ -457,6 +469,7 @@ class Mapper:
             rotation = float(rotation * 90 / math.pi)
             self.node.get_logger().info(f'rotation(degrees) is {rotation}')
 
+            l = result_xywhr[i][1].item() # Need this for the collision object
             w = result_xywhr[i][2].item()
             h = result_xywhr[i][3].item()
 
@@ -467,6 +480,7 @@ class Mapper:
 
             quat = R.from_euler('zxy', [rotation, 180, 0], degrees=True).as_quat()
             center_quat_list.append((X_middle, Y_middle, quat))
+            
 
         return center_quat_list
     
@@ -474,6 +488,9 @@ class Mapper:
         '''Calculating angle from long edge of the box.'''
         # Get corners from the bounding box, will be a tensor object
         centerslist = []
+        self.car_collision_list = []
+        obb = result[0].obb
+        result_xywhr = obb.xywhr
 
         logged = False
 
@@ -493,8 +510,12 @@ class Mapper:
 
             if len12 > len23:
                 A, B = p1, p2
+                length = len12
+                width = len23 # height we will get from car dict
             else:
                 A, B = p2, p3
+                length = len23
+                width = len12
 
             # --- Compute yaw angle ---
             dx = B[0] - A[0]
@@ -508,5 +529,9 @@ class Mapper:
             quat = R.from_euler('zxy', [yaw + math.pi/2, math.pi, 0]).as_quat()
 
             centerslist.append([center_x, center_y, quat])
+            self.car_collision_list.append(length)
+            self.car_collision_list.append(width)
+            self.car_collision_list.append(center_x)
+            self.car_collision_list.append(center_y) # Z we will also get from 
 
         return centerslist

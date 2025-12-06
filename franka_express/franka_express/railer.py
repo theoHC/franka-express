@@ -29,10 +29,15 @@ class Railer:
         self.conductor: Node = conductor
         self.interface = interface
 
+        # {0: '2_bay_hopper', 1: '3_axle_tank_car', 2: '40_ft_boxcar',
+        # 3: '40_ft_reefer', 4: '50_ft_t_boxcar', 5: '50ft_box_car', 6: 'control_knob',
+        #  7: 'covered_hopper', 8: 'db_class191', 9: 'hydrogen_gas_car', 
+        # 10: 'nyc_caboose', 11: 'three_bay_hopper', 12: 'two_axle_low_wall_gondola'}
         self.carMeasurements = {
-            3: self.genCarInfo(.0338, .0544, .01, .0182, True),
-            10: self.genCarInfo(.033, .0504, .01, .0191, True)
+            3: self.genCarInfo(.0338, .0544, .01, .0182, 0.048, True),
+            10: self.genCarInfo(.033, .0504, .01, .0191, 0.055, True)
         }
+
 
     async def rail(self, cars, trackframe: str, tracklen: float):
         """
@@ -163,13 +168,13 @@ class Railer:
             self.interface.scene.Detach(car['frame'])
 
         pass
-
     def genCarInfo(
         self,
         width: float,
         length: float,
         grabHeight: float,
         placeHeight: float,
+        carHeight: float,
         hasBogies: bool,
     ):
         """Generate a dict of car info.
@@ -186,5 +191,6 @@ class Railer:
             'length': length,
             'grabHeight': grabHeight,
             'placeHeight': placeHeight,
+            'carHeight': carHeight,
             'hasBogies': hasBogies,
         }

@@ -57,7 +57,6 @@ class Conductor(Node):
         
         self.create_service(Empty, '/scanscene', self.scanscene_callback, callback_group=self.cbgroup)
 
-
     # Citation CHAT GPT
     def clear_scene(self):
         '''Clears the scene after a delay.'''
@@ -103,7 +102,6 @@ class Conductor(Node):
             'type': type,
             'approxpoint': approxpoint
         }
-
 
 def main(args=None):
     """User Node."""
