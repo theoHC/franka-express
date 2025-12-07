@@ -479,6 +479,10 @@ class Mapper:
 
         endpointpose = self.image_to_base_pose(endpoint[0], endpoint[1], depthimg, t_base)
 
+        if TrackPose is None or endpointpose is None:
+            self.node.get_logger().warn('Invalid track poses computed')
+            return
+
         TrackLen = np.linalg.norm(np.array([TrackPose.position.x - endpointpose.position.x, TrackPose.position.y - endpointpose.position.y]))
 
         track_pose_list = np.array([[TrackPose.position.x,
