@@ -35,7 +35,7 @@ class Railer:
         self.interface = interface
 
         self.carMeasurements = {
-            1: self.genCarInfo(.0315, .045, .02, .0182, 0.048, True, 0.011, 0.03),  # 40 ft reefer
+            1: self.genCarInfo(.0315, .045, .04, .0182, 0.048, True, 0.011, 0.03),  # 40 ft reefer
             2: self.genCarInfo(.033, .0504, .01, .0191, 0.055, True, 0.011, 0.03),  # nyc caboose
         }
 

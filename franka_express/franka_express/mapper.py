@@ -161,7 +161,7 @@ class Mapper:
                 # self.tf_broadcaster.sendTransform(tf)
         return track_frame, tracklen
     
-    async def Yolo_Scan_Scene(self, newTrackflow = True):
+    async def Yolo_Scan_Scene(self, newTrackflow = True, caronly=False):
         self.state = State.Scan
 
         self.objpointsbuffer = {}
@@ -189,6 +189,11 @@ class Mapper:
             self.objpointsbuffer.pop(key, None)
 
         self.state = State.Idle
+
+        if caronly:
+            outDict.pop(0, None)
+
+            return outDict, None, 0
 
         if newTrackflow:
             #compute the track pose from the loco pose
