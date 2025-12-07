@@ -161,14 +161,14 @@ class Mapper:
                 # self.tf_broadcaster.sendTransform(tf)
         return track_frame, tracklen
     
-    async def Yolo_Scan_Scene(self):
+    async def Yolo_Scan_Scene(self, newTrackflow = True):
         self.state = State.Scan
 
         self.objpointsbuffer = {}
 
         #Spin till we have 50 candidates for at least one class
         while self.getLenOfOPB() < 50:
-            spin_once(self.node)
+            spin_once(self.node, timeout_sec=2)
 
         outDict = {}
         self.node.get_logger().info(f'output dict is {self.objpointsbuffer}')
@@ -179,34 +179,62 @@ class Mapper:
             self.node.get_logger().info('Looping through dict')
             #If we have less than 10 of a class, presume them to be incidental false IDs
             
-            if key == -1 : #track case
-                trackPose = self.carloc_averager(plist)
+            if len(plist) < 10:
+                toRemove.append(key)
             else:
-                if len(plist) < 10 :
-                    toRemove.append(key)
-                else:
-                    avgp = np.mean(plist, axis=0)
-                    # Grab x,y,and z from this list
-                    # car_id = key
-                    # car_dict = self.node.railer.carMeasurements[car_id]
-                    outDict[key] = avgp
-                    # Add collision object for the train car
-                    # self.interface.scene.AddBox(
-                    #     avgp[0],
-                    #     avgp[1],
-                    #     avgp[2],
-                    #     car_dict['length'],
-                    #     car_dict['width'],
-                    #     car_dict['height'],
-                    #     car_id
-                    # )
+                avgp = np.mean(plist, axis=0)
+                outDict[key] = avgp
 
         for thing in toRemove:
             self.objpointsbuffer.pop(key, None)
 
         self.state = State.Idle
 
-        return outDict, trackPose
+        if newTrackflow:
+            #compute the track pose from the loco pose
+            LocoScanPose = Pose()
+            LocoScanPose.position.x = outDict[0][0]
+            LocoScanPose.position.y = outDict[0][1]
+            LocoScanPose.position.z = .5
+            LocoScanPose.orientation = Quaternion(x=1.0, y=0.0, z=0.0, w=0.0)
+
+            self.node.interface.Planner.planPathToPoseMsg(LocoScanPose, executeImmediately=True)
+
+            LocoPose = await self.Yolo_Scan_Car(0)
+
+            LocoTF = pose_to_transform(LocoPose)
+
+            LocoTFStampped = TransformStamped()
+
+            LocoTFStampped.transform = LocoTF
+            LocoTFStampped.child_frame_id = 'loco'
+            LocoTFStampped.header.frame_id = 'base'
+
+            self.staticcaster.sendTransform(LocoTFStampped)
+
+            LocoSpacePose = PoseStamped()
+            LocoSpacePose.pose.position.x = .2
+            LocoSpacePose.header.stamp = rclpy.time.Time().to_msg()
+            LocoSpacePose.header.frame_id = 'loco'
+            BaseFrameTrackPose: PoseStamped = self.conductor.tf_buffer.transform(LocoSpacePose,
+                                                                            'base',
+                                                                            timeout=rclpy.duration.Duration(seconds=0))
+            
+            BaseFrameTrackPose.pose.z = .3
+            BaseFrameTrackPose.pose.orientation = Quaternion(x=1.0, y=0.0, z=0.0, w=0.0)
+
+
+            await self.node.interface.Planner.planPathToPoseMsg(BaseFrameTrackPose, executeImmediately=True)
+
+            trackPose, trackLen = await self.scanTrack()
+
+            self.objpointsbuffer.pop(0, None)
+
+            return outDict, trackPose, trackLen
+        else:
+            self.objpointsbuffer.pop(0, None)
+
+            return outDict
     
     async def scanTrack(self):
         self.state = State.Track
@@ -386,9 +414,6 @@ class Mapper:
                 annotated_frame = results[0].plot()
                 cv.imshow("Train Detector", annotated_frame)
                 cv.waitKey(1)
-                
-                # if self.state == State.Scan:
-                #     self.track_detector(cv_img_rgb, cv_img_depth, t_base)
 
             # except Exception as e:
             #     self.node.get_logger().error(f"Error processing frame: {e}")
@@ -687,3 +712,29 @@ class Mapper:
             self.car_collision_list.append(center_y) # Z we will also get from 
 
         return centerslist
+
+# Citation: Chatgpt
+def pose_to_transform(pose: Pose) -> Transform:
+    """
+    Convert a ROS2 Pose message to a Transform message.
+
+    Args:
+        pose (Pose): geometry_msgs/msg/Pose input
+
+    Returns:
+        Transform: geometry_msgs/msg/Transform with the same translation and rotation
+    """
+    tf = Transform()
+
+    # Position → Translation
+    tf.translation.x = pose.position.x
+    tf.translation.y = pose.position.y
+    tf.translation.z = pose.position.z
+
+    # Orientation → Rotation
+    tf.rotation.x = pose.orientation.x
+    tf.rotation.y = pose.orientation.y
+    tf.rotation.z = pose.orientation.z
+    tf.rotation.w = pose.orientation.w
+
+    return tf
