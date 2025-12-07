@@ -52,12 +52,12 @@ def generate_launch_description():
                 'marker_ids': [6, 8],
             }]
         ))
-    handeye_launch = os.path.join(pkgPath, 'launch', 'publish_calibration.launch.xml')
-    description.add_action(
-        IncludeLaunchDescription(
-            AnyLaunchDescriptionSource(handeye_launch)
-        )
-    )
+    # handeye_launch = os.path.join(pkgPath, 'launch', 'publish_calibration.launch.xml')
+    # description.add_action(
+    #     IncludeLaunchDescription(
+    #         AnyLaunchDescriptionSource(handeye_launch)
+    #     )
+    # )
     # description.add_action(
     #     IncludeLaunchDescription(
     #             PythonLaunchDescriptionSource(aruco_launch),
@@ -76,8 +76,18 @@ def generate_launch_description():
         Node(
             package='tf2_ros',
             executable='static_transform_publisher',
-            name='static_tf_fer_hand_to_fer_hand_tcp',
-            arguments=['0', '0', '0.138', '0', '0', '0', 'fer_hand', 'fer_hand_tcp'],
+            name='static_camera_color_optical_frame_fer_hand_tcp',
+            arguments=[
+                '0.06132081236833961',
+                '0.0015440741788427944',
+                '-0.05168100301418838',
+                '-0.012635254537693045',
+                '-0.7011918990817352',
+                '0.003944272479216695',
+                '0.7128497132772991',
+                'camera_link',
+                'fer_hand_tcp'
+            ],
             output='screen'
         )
     )
