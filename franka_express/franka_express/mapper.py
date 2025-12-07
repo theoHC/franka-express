@@ -213,9 +213,21 @@ class Mapper:
 
         trackLen = self.objpointsbuffer[-1][7]
 
-        self.state = State.Idle
+        trackFrame = TransformStamped()
 
-        return trackPose, trackLen
+        trackFrame.header.frame_id = 'base'
+        trackFrame.child_frame_id = 'track'
+        trackFrame.transform.translation.x = trackPose.position.x
+        trackFrame.transform.translation.y = trackPose.position.x
+        trackFrame.transform.translation.z = trackPose.position.x
+
+        trackFrame.transform.rotation.x = trackPose.orientation.x
+        trackFrame.transform.rotation.y = trackPose.orientation.y
+        trackFrame.transform.rotation.z = trackPose.orientation.z
+        trackFrame.transform.rotation.w = trackPose.orientation.w
+
+
+        return trackFrame, trackLen
 
     def Yolo_Scan_Car(self, car):
         '''
