@@ -53,7 +53,7 @@ class Mapper:
         self.train_cars_dict = {} # What will be sent to railer
         self.results_for_averaging = []
         # Declare a ROS parameter for confidence threshold
-        self.node.declare_parameter('confidence', 0.75)  # default 0.3
+        self.node.declare_parameter('confidence', 0.3)  # default 0.3
         self.confidence = self.node.get_parameter('confidence').get_parameter_value().double_value
 
         # Find current folder
