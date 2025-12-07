@@ -23,8 +23,9 @@ class CalibrationPublisher(Node):
             'z': 0.003944272479216695,
             'w': 0.7128497132772991
         }
-        self.parent_frame = 'camera_link'
-        self.child_frame = 'fer_hand_tcp'
+        self.parent_frame = 'fer_hand_tcp'
+        self.child_frame = 'camera_link'
+
 
         self.broadcaster = tf2_ros.StaticTransformBroadcaster(self)
         self.static_transform = geometry_msgs.msg.TransformStamped()

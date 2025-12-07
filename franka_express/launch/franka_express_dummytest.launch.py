@@ -11,8 +11,6 @@ from moveit_configs_utils import MoveItConfigsBuilder
 
 
 def generate_launch_description():
-    description = LaunchDescription()
-
     moveit_config = MoveItConfigsBuilder(
         'fer', package_name='franka_fer_moveit_config'
     ).to_moveit_configs()
