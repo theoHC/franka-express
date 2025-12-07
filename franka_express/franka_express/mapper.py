@@ -395,7 +395,7 @@ class Mapper:
     def image_to_base_pose(self, imx, imy, depthimg, t_base):
         depth = depthimg[int(imy), int(imx)] / 1000.0
 
-        if depth <= 0 or depth > 5.0:  # 0 to 5 meters valid range
+        if depth <= 0 or depth > 5.0:
             self.node.get_logger().warn(f'Invalid depth value: {depth}m')
             return None
 
@@ -450,6 +450,10 @@ class Mapper:
 
         TrackPose = self.image_to_base_pose(avgx, centery, depthimg, t_base)
 
+        if TrackPose is None:
+            self.node.get_logger().warn('Invalid track pose computed')
+            return
+
         track_pose_list = np.array([[TrackPose.position.x,
                             TrackPose.position.y,
                             TrackPose.position.z,
@@ -478,6 +482,10 @@ class Mapper:
         TrackPose = self.image_to_base_pose(startpoint[0], startpoint[1], depthimg, t_base)
 
         endpointpose = self.image_to_base_pose(endpoint[0], endpoint[1], depthimg, t_base)
+
+        if TrackPose is None or endpointpose is None:
+            self.node.get_logger().warn('Invalid track poses computed')
+            return
 
         TrackLen = np.linalg.norm(np.array([TrackPose.position.x - endpointpose.position.x, TrackPose.position.y - endpointpose.position.y]))
 
