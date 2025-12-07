@@ -52,12 +52,12 @@ def generate_launch_description():
                 'marker_ids': [6, 8],
             }]
         ))
-    handeye_launch = os.path.join(pkgPath, 'launch', 'publish_calibration.launch.xml')
-    description.add_action(
-        IncludeLaunchDescription(
-            AnyLaunchDescriptionSource(handeye_launch)
-        )
-    )
+    # handeye_launch = os.path.join(pkgPath, 'launch', 'publish_calibration.launch.xml')
+    # description.add_action(
+    #     IncludeLaunchDescription(
+    #         AnyLaunchDescriptionSource(handeye_launch)
+    #     )
+    # )
     # description.add_action(
     #     IncludeLaunchDescription(
     #             PythonLaunchDescriptionSource(aruco_launch),
@@ -74,10 +74,9 @@ def generate_launch_description():
     # Value of custom gripper offset is 0.035
     description.add_action(
         Node(
-            package='tf2_ros',
-            executable='static_transform_publisher',
-            name='static_tf_fer_hand_to_fer_hand_tcp',
-            arguments=['0', '0', '0.138', '0', '0', '0', 'fer_hand', 'fer_hand_tcp'],
+            package='franka_express',  
+            executable='calibration_publisher',  
+            name='calibration_publisher',
             output='screen'
         )
     )

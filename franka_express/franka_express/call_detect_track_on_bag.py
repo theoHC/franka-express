@@ -23,7 +23,7 @@ def main():
         reader = read_ros2_messages(str(bag_path))
         for msg_data in reader:
             if msg_data.channel.topic == "/camera/camera/color/image_raw":
-                # Decode Image
+                # Decode Ima
                 cv_img = bridge.imgmsg_to_cv2(msg_data.ros_msg, desired_encoding="bgr8")
                 poses = detector.detect_track(cv_img)
 

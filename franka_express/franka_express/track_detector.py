@@ -35,7 +35,7 @@ class TrackDetector:
             poses: List of (x, y, theta) tuples.
             debug_info: Dictionary containing visualization masks (if debug=True).
         """
-        img = cv.flip(img, 0)
+        # img = cv.flip(img, 0)
         # Get initial skeleton from dark areas
         skeleton, _ = self.get_track_skeleton(img)
 
