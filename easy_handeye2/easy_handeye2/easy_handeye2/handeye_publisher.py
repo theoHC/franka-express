@@ -27,7 +27,7 @@ class HandeyePublisher(rclpy.node.Node):
 
         self.publish_count = 0 
         
-        self.start_timer = self.create_timer(5.0, self.start_publishing)
+        self.start_timer = self.create_timer(7.0, self.start_publishing)
         self.timer = None
 
 
