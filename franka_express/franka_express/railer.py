@@ -220,7 +220,7 @@ class Railer:
                 w = 0.0,
             )
             self.conductor.get_logger().info(f'baseFrameTrackPoseST orient is {baseFrameTrackPoseST.pose.orientation}')
-            await self.interface.Planner.planPathToPoseMsg(baseFrameTrackPoseST.pose, execImmediately=True)
+            await self.interface.Planner.planCartesianPath(baseFrameTrackPoseST.pose, execImmediately=True)
 
             await self.railer_gripperop(width = 0.06)
             # self.interface.scene.Detach(car['frame'])

@@ -382,6 +382,7 @@ class Mapper:
                 cv.waitKey(1)
                 
                 if self.state == State.Scan:
+                    self.node.get_logger().info(f'tbase is {t_base}')
                     self.track_detector(cv_img_rgb, cv_img_depth, t_base)
 
             # except Exception as e:
@@ -398,7 +399,9 @@ class Mapper:
         if depth <= 0 or depth > 5.0:
             self.node.get_logger().warn(f'Invalid depth value: {depth}m')
             return None
-
+        else:
+            self.node.get_logger().info(f'depth value: {depth}m')
+        self.node.get_logger().info(f'Instrisics are: {self.fx} and {self.fy}')
         X = (imx - self.cx) * depth/ self.fx
         Y = (imy - self.cy) * depth/ self.fy
 
