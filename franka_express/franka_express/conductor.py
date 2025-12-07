@@ -5,6 +5,8 @@ from geometry_msgs.msg import Pose
 # from MoveItPythonAPI.motion_planning.motion_planning.motionplanninginterface import MotionPlanningInterface
 from motion_planning.motionplanninginterface import MotionPlanningInterface
 
+from geometry_msgs.msg import (
+    TransformStamped, Point, Pose, PoseStamped, Quaternion)
 
 import rclpy
 from rclpy.callback_groups import MutuallyExclusiveCallbackGroup
@@ -16,6 +18,8 @@ from tf2_ros import (
     ExtrapolationException,
     LookupException,
 )
+from copy import deepcopy
+import numpy as np
 
 from franka_express import mapper, railer
 
@@ -62,6 +66,60 @@ class Conductor(Node):
 
         self.create_subscription(Float64, '/carpinchtest', self.carpinchtest_callback, callback_group=self.cbgroup, qos_profile=10)
         self.pinched = False
+
+
+        #### Testing Services 
+        self.create_service(Empty, '/bogie', self.bogie_callback, callback_group=self.cbgroup)
+
+        self.create_service(Empty, '/carheight', self.carheight_callback, callback_group=self.cbgroup)
+
+        self.create_service(Empty, '/car_over_track', self.car_over_track_callback, callback_group=self.cbgroup)
+
+        self.create_service(Empty, '/test_rail', self.test_rail_callback, callback_group=self.cbgroup)
+
+
+    async def bogie_callback(self, req, res):
+        """Bogie pose adjustment - hardcoded test."""
+        bogie_pose = Pose()
+        bogie_pose.position = Point(x=0.4, y=0.0, z=0.05)
+        bogie_pose.orientation = self.railer.TRACK_PLACE_QUAT
+
+        await self.railer.cartesian_move(bogie_pose)
+
+        return res
+
+
+    async def carheight_callback(self, req, res):
+        """Car height adjustment - hardcoded test."""
+        place_pose = Pose()
+        place_pose.position = Point(x=0.4, y=0.0, z=0.1)
+        place_pose.orientation = self.railer.TRACK_PLACE_QUAT
+
+        await self.interface.Planner.planPathToPoseMsg(place_pose, execImmediately=True)
+
+        return res
+
+    async def car_over_track_callback(self, req, res):
+        """Car over track - hardcoded test."""
+        over_track_pose = Pose()
+        over_track_pose.position = Point(x=0.4, y=0.0, z=0.3)
+        over_track_pose.orientation = self.railer.TRACK_PLACE_QUAT
+
+        await self.interface.Planner.planPathToPoseMsg(over_track_pose, execImmediately=True)
+
+        return res
+    
+    async def test_rail_callback(self, req, res):
+        """Test rail with hardcoded values."""
+        cars = {
+            1: np.array([0.4, 0.2, 0.0]),
+        }
+        track_frame = 'track'
+        track_len = 0.2
+
+        await self.railer.rail(cars, track_frame, track_len)
+
+        return res
 
     # Citation CHAT GPT
     def clear_scene(self):

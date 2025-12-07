@@ -45,7 +45,7 @@ class HandeyePublisher(rclpy.node.Node):
             # rclpy.shutdown()
             return             
 
-        self.calibration = load_calibration(self.name)  
+        self.calibration = load_cal=ibration(self.name)  
 
         parameters = self.calibration.parameters
         if parameters.calibration_type == 'eye_in_hand':
