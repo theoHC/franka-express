@@ -3,7 +3,7 @@ from enum import Enum, auto
 import rclpy
 from rclpy.node import Node
 from rclpy.callback_groups import MutuallyExclusiveCallbackGroup
-from tf2_geometry_msgs import do_transform_point, do_transform_pose
+from tf2_geometry_msgs import do_transform_pose
 from tf2_ros import LookupException, ConnectivityException, ExtrapolationException
 from tf2_ros.transform_broadcaster import (
     TransformBroadcaster,
@@ -18,12 +18,16 @@ import os
 from pathlib import Path
 from ultralytics import YOLO
 from sensor_msgs.msg import Image, CameraInfo
-from message_filters import TimeSynchronizer, ApproximateTimeSynchronizer, Subscriber
+from message_filters import ApproximateTimeSynchronizer, Subscriber
+
+from track_detector import TrackDetector
+
 import math
 from scipy.spatial.transform import Rotation as R
 class State(Enum):
     Idle = auto(),
     Scan = auto(),
+    Track = auto()
     Car = auto()
 
 class Mapper:
@@ -55,13 +59,6 @@ class Mapper:
         self.node.get_logger().info(f"Loading YOLO model: {model_path}")
         self.model = YOLO(str(model_path))
 
-        # self.node.create_subscription(
-        #     Image,
-        #     '/camera/camera/color/image_raw',
-        #     self.image_callback,
-        #     10
-        # )
-        # Create subs that will be piped into TimeSync
         self.depth_sub = Subscriber(
             node,
             Image,
@@ -84,6 +81,7 @@ class Mapper:
                                               slop=.05)
         self.ts.registerCallback(self.image_callback)
 
+        self.trackdetecor = TrackDetector()
 
         self.state = State.Idle
         #Dict from class to points in the Base frame
@@ -164,46 +162,53 @@ class Mapper:
         #Spin till we have 50 candidates for at least one class
         while self.getLenOfOPB() < 50:
             spin_once(self.node)
-            # self.node.get_logger().info('still looking for scans')
-            # self.node.get_logger().info(f'obj points buffer is {self.getLenOfOPB()}')
 
         outDict = {}
         self.node.get_logger().info(f'output dict is {self.objpointsbuffer}')
         for key, plist in self.objpointsbuffer.items():
             self.node.get_logger().info('Looping through dict')
             #If we have less than 10 of a class, presume them to be incidental false IDs
-            if len(plist) < 10 :
-                self.objpointsbuffer.pop(key, None)
+            
+            if key == -1 : #track case
+                trackPose = self.carloc_averager(plist)
             else:
-                avgp = np.mean(plist, axis=0)
-                # Grab x,y,and z from this list
-                # car_id = key
-                # car_dict = self.node.railer.carMeasurements[car_id]
-                outDict[key] = avgp
-                # self.interface.scene.AddBox(
-                #     avgp[0],
-                #     avgp[1],
-                #     avgp[2],
-                #     car_dict['length'],
-                #     car_dict['width'],
-                #     car_dict['height'],
-                #     car_id
-                # )
+                if len(plist) < 10 :
+                    self.objpointsbuffer.pop(key, None)
+                else:
+                    avgp = np.mean(plist, axis=0)
+                    # Grab x,y,and z from this list
+                    car_id = key
+                    car_dict = self.node.railer.carMeasurements[car_id]
+                    outDict[key] = avgp
+                    # Add collision object for the train car
+                    # self.interface.scene.AddBox(
+                    #     avgp[0],
+                    #     avgp[1],
+                    #     avgp[2],
+                    #     car_dict['length'],
+                    #     car_dict['width'],
+                    #     car_dict['height'],
+                    #     car_id
+                    # )
 
         self.state = State.Idle
-        # Add collision object for the train car
 
-        return outDict
+        return outDict, trackPose
+    
+    async def scanTrack(self):
+        self.state = State.Scan
 
-    def getLenOfOPB(self):
-        '''
-        Return the length of the longest list of points in the object point buffer.
-        '''
-        maxLen = 0
-        for plist in self.objpointsbuffer.values():
-            maxLen = max(maxLen, len(plist))
+        self.objpointsbuffer = {}
+
+        #we care only about the track
+        while len(self.objpointsbuffer[-1]) < 50:
+            spin_once(self.node)
         
-        return maxLen
+        trackPose = self.carloc_averager(self.objpointsbuffer[-1])
+
+        trackLen = self.objpointsbuffer[-1][7]
+
+        return trackPose, trackLen
 
     def Yolo_Scan_Car(self, car):
         '''
@@ -216,7 +221,6 @@ class Mapper:
         '''
         self.state = State.Car
         self.objpointsbuffer = {}
-        self.objorientbuffer = {}
 
         #Spin till we have 50 candidates for at least one class
         while self.getLenOfOPB() < 50:
@@ -255,6 +259,16 @@ class Mapper:
         self.state = State.Idle
         # Still need to rotate the axis
         return pose
+
+    def getLenOfOPB(self):
+        '''
+        Return the length of the longest list of points in the object point buffer.
+        '''
+        maxLen = 0
+        for plist in self.objpointsbuffer.values():
+            maxLen = max(maxLen, len(plist))
+        
+        return maxLen
 
     def carloc_averager(self, carlocs):
 
@@ -307,31 +321,6 @@ class Mapper:
         transform.transform.rotation.w = pose.orientation.w
         self.tf_broadcaster.sendTransform(transform)
 
-    def train_detector(self, image):
-        '''
-        Docstring for train_detector
-        
-        :param image: image of the frames from cv2
-        Returns a list of tf frames with the class id
-        '''
-        # Find current folder
-        pkg_dir = Path(__file__).resolve().parent
-        
-        model_path = pkg_dir / "models" / "trains_obb_augmented.pt"
-        
-        self.get_logger().info(f"Loading YOLO model: {model_path}")
-        self.model = YOLO(str(model_path))
-        self.bridge = CvBridge()
-        # Only show detections with over 50% confidence
-        results = self.model(image, conf=self.confidence, verbose=False)
-        print(results)
-        # Results is a 9 vector with the train class ID and the x,y of the corners
-        return results
-
-    def track_detector(self, poses):
-        # Andnet working on this
-        pass
-
     def image_callback(self, depth, img):
         '''Is called constantly, gets depth image from'''
         t_base = TransformStamped()
@@ -364,31 +353,101 @@ class Mapper:
                 cv.imshow("Train Detector", annotated_frame)
                 cv.waitKey(1)
                 
+                if self.state == State.Scan:
+                    self.track_detector(cv_img_rgb, cv_img_depth, t_base)
+
             # except Exception as e:
             #     self.node.get_logger().error(f"Error processing frame: {e}")
+        elif self.state == State.Track:
+            self.track_detector(cv_img_rgb, cv_img_depth, t_base)
+            
 
-    def image_to_3d_coords(self, imx, imy, depthimg):
+    def image_to_base_pose(self, imx, imy, depthimg, t_base):
         depth = depthimg[int(imy), int(imx)] / 1000.0
         X = (imx - self.cx) * depth/ self.fx
         Y = (imy - self.cy) * depth/ self.fy
 
-        return X, Y, depth
+        pointpose = Pose()
+        pointpose.position.x = X
+        pointpose.position.y = Y
+        pointpose.position.z = depth
+
+        point_base = do_transform_pose(pointpose, t_base)
+
+        return point_base
+
+    def track_detector(self, colorimg, depthimg, t_base):
+        points = self.trackdetecor.detect_track(colorimg)
+
+        points = np.array(points)
+
+        idx = np.argsort(points[:, 0])
+        points = points[idx]
+
+        x = points[:, 0]
+        y = points[:, 1]
+
+        # Fit y = m*x + b
+        m, b = np.polyfit(x, y, 1)
+
+        if self.state == State.Scan:
+            self.get_scene_trackpose(x, m, b, depthimg, t_base)
+        else:
+            self.get_scan_trackpose(m, b, points, depthimg, t_base)
+
+    def get_scene_trackpose(self, x, m, b, depthimg, t_base):
+        avgx = np.mean(x)
+
+        centery = m * avgx + b
+
+        TrackPose = self.image_to_base_pose(avgx, centery, depthimg, t_base)
+
+        track_pose_list = np.array([[TrackPose.position.x,
+                            TrackPose.position.y,
+                            TrackPose.position.z,
+                            ]])
+
+        if self.dobuffer:
+            if -1 in self.objpointsbuffer:
+                self.objpointsbuffer[-1] = np.vstack((self.objpointsbuffer[-1], track_pose_list))
+            else:
+                self.objpointsbuffer[-1] = track_pose_list
+
+    def get_scan_trackpose(self, m, b, points, depthimg, t_base):
+                # angle from horizontal
+        theta_h = np.arctan(m)
+
+        quat = R.from_euler('zxy', [theta_h, math.pi, 0]).as_quat()
+
+        #Now, find the first and last points on the track
+        startpoint = np.array([points[0, 0], m * points[0, 0] + b])
+        endpoint = np.array([points[-1, 0], m * points[-1, 0]])
+
+        TrackPose = self.image_to_base_pose(startpoint[0], startpoint[1], depthimg, t_base)
+
+        TrackLen = np.linalg.norm(startpoint - endpoint)
+
+        track_pose_list = np.array([[TrackPose.position.x,
+                            TrackPose.position.y,
+                            TrackPose.position.z,
+                            quat[0],
+                            quat[1],
+                            quat[2],
+                            quat[3],
+                            TrackLen
+                            ]])
+
+        if self.dobuffer :
+            if -1 in self.objpointsbuffer:
+                self.objpointsbuffer[-1] = np.vstack((self.objpointsbuffer[-1], track_pose_list))
+            else:
+                self.objpointsbuffer[-1] = track_pose_list
 
     def buffer_carpose(self, center, cartype, cv_img_depth, t_base):
         '''Add a detected car to the buffer, doing all the transforms and stuff'''
         cx, cy, quat = center
 
-        X, Y, depth = self.image_to_3d_coords(cx, cy, cv_img_depth)
-
-        car_pose = Pose()
-        car_pose.position.x = X
-        car_pose.position.y = Y
-        car_pose.position.z = depth
-        # car_pose.orientation.x = quat[0]
-        # car_pose.orientation.y = quat[1]
-        # car_pose.orientation.z = quat[2]
-        # car_pose.orientation.w = quat[3]
-        car_pose_base = do_transform_pose(car_pose, t_base)
+        car_pose_base = self.image_to_3d_coords(cx, cy, cv_img_depth, t_base)
 
         #Publish the detected position on the tf tree
         car_point_frame = TransformStamped()
