@@ -59,7 +59,7 @@ class Mapper:
         # Find current folder
         pkg_dir = Path(__file__).resolve().parent
         
-        model_path = pkg_dir / "models" / "train_topview_obb.pt"
+        model_path = pkg_dir / "models" / "trains_and_controllers.pt"
         
         self.node.get_logger().info(f"Loading YOLO model: {model_path}")
         self.model = YOLO(str(model_path))
