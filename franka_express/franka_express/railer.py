@@ -5,6 +5,8 @@ from geometry_msgs.msg import (
 
 import numpy as np
 
+import rclpy
+
 import tf2_ros
 import transforms3d
 from tf2_ros.transform_broadcaster import (
@@ -44,7 +46,7 @@ class Railer:
         self.gripper_offset = .0345 #Custom EE offset
 
 
-    async def rail(self, cars, trackTransform: TransformStamped, trackLen: float):
+    async def rail(self, cars, trackFrame: str, trackLen: float):
         """
         Rail cars onto track.
 
@@ -137,41 +139,30 @@ class Railer:
             # Third: get the target spot of the car
             trackfraction = len(cars) + 1 # TODO : FIX THIS
             trackoffsetlen = trackLen * trackfraction
-
+            try:
+                t = self.conductor.tf_buffer.lookup_transform(
+                    'base',
+                    'track',
+                    rclpy.time.Time()
+                )
+            except Exception as e:
+                self.get_logger().info(f'Could not transform base to track: {e}')
             
-
-            trackOffsetPose = PoseStamped()
-            trackOffsetPose.header.frame_id = f'track_{trackFrame}'
-            trackOffsetPose.header.stamp = self.conductor.get_clock().now().to_msg()
-            trackOffsetPose.pose.position.x = trackoffsetlen
-            trackOffsetPose.pose.position.z = car['grabHeight']
-            trackOffsetPose.pose.orientation = Quaternion(
+            trackOffsetPoseST = PoseStamped()
+            trackOffsetPoseST.header.frame_id = 'track'
+            trackOffsetPoseST.header.stamp = self.conductor.get_clock().now().to_msg()
+            trackOffsetPoseST.pose.position.x = trackoffsetlen
+            trackOffsetPoseST.pose.position.z = car['placeHeight'] # TODO Add track height
+            trackOffsetPoseST.pose.orientation = Quaternion(
                 x=1.0, y=0.0, z=0.0, w=0.0
             )
             self.conductor.get_logger().info("Moving to track pose")
             baseFrameTrackPoseST: PoseStamped = (
-                self.conductor.tf_buffer.transform(trackOffsetPose, 'base')
+                self.conductor.tf_buffer.transform(trackOffsetPoseST, 'base')
             ) # Might move this
-            x = baseFrameTrackPoseST.pose.position.x
-            y = baseFrameTrackPoseST.pose.position.y
-            z = baseFrameTrackPoseST.pose.position.z
-            qx = baseFrameTrackPoseST.pose.orientation.x
-            qy = baseFrameTrackPoseST.pose.orientation.y 
-            qz = baseFrameTrackPoseST.pose.orientation.z
-            qw = baseFrameTrackPoseST.pose.orientation.w
+            baseFrameTrackPosePreDropoff = deepcopy(baseFrameTrackPoseST)
+            baseFrameTrackPosePreDropoff.pose.position.z += 0.2
 
-            baseFrameTrackPosePreDropoff = Pose()
-            baseFrameTrackPosePreDropoff.position.x = x
-            baseFrameTrackPosePreDropoff.position.y = y
-            baseFrameTrackPosePreDropoff.position.z = z + 0.2
-            baseFrameTrackPosePreDropoff.orientation.x = qx
-            baseFrameTrackPosePreDropoff.orientation.y = qy
-            baseFrameTrackPosePreDropoff.orientation.z = qz
-            baseFrameTrackPosePreDropoff.orientation.w = qw
-
-            # baseFrameTrackPosePreDropoff.position.z = (
-            #     baseFrameTrackPoseST.pose.position.z
-            # )
             # MOVE TO JUST ABOVE THE TRACK
             self.conductor.get_logger().info(
                 f'planning path to pos {baseFrameTrackPosePreDropoff.position.x}, {baseFrameTrackPosePreDropoff.position.y}, {baseFrameTrackPosePreDropoff.position.z}')
@@ -187,15 +178,12 @@ class Railer:
 
             # GET POSITION OF FRONT BOGIE
             trackOffsetBogiePoseST = await self.operate_bogie(
-                trackOffsetPose,
+                trackOffsetPoseST,
                 car,
                 front=True)
 
             self.conductor.get_logger().info(f'front bogie pose is {trackOffsetBogiePoseST.pose}')
-            # GET POSE OF BOGIE IN BASE FRAME
-            baseOffsetBogiePoseST: PoseStamped = (
-                self.conductor.tf_buffer.transform(trackOffsetBogiePoseST, 'base')
-            )
+
             # Move to the pose in the base frame
             self.conductor.get_logger().info('Moving to front bogie pose in base frame')
             # MOVE TO BOGIE LOCATION
@@ -259,7 +247,10 @@ class Railer:
         poseST.pose.position.x = fx
         poseST.pose.position.y = fy
         poseST.pose.position.z = fz
-        return poseST
+        BaseFramePose: PoseStamped = (
+                self.conductor.tf_buffer.transform(poseST, 'base')
+            ) # Might move this
+        return BaseFramePose
 
     def genCarInfo(
         self,
