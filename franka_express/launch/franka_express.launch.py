@@ -70,12 +70,14 @@ def generate_launch_description():
     realsense_pkg = FindPackageShare('realsense2_camera').find('realsense2_camera')
     realsense_launch = os.path.join(realsense_pkg, 'launch', 'rs_launch.py')
     
+    # Value was 0.103 btw fer_hand_tcp and fer_hand
+    # Value of custom gripper offset is 0.035
     description.add_action(
         Node(
             package='tf2_ros',
             executable='static_transform_publisher',
-            name='static_tf_fer_hand_tcp_to_custom_gripper',
-            arguments=['0', '0', '0.103+0.0345', '0', '0', '0', 'fer_hand', 'fer_hand_tcp'],
+            name='static_tf_fer_hand_to_fer_hand_tcp',
+            arguments=['0', '0', '0.0448', '0', '0', '0', 'fer_hand', 'fer_hand_tcp'],
             output='screen'
         )
     )
