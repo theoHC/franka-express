@@ -227,7 +227,7 @@ class Railer:
 
     async def cartesian_move(self, pose: Pose):
         """Execute a cartesian (straight-line) move."""
-        await self.interface.Planner.planCartesianPath([pose], execImmediately=True)
+        await self.interface.Planner.planCartesianPath([pose], execImmediately=True, orientation=True)
 
     async def gripper_open(self):
         """Open gripper fully."""
