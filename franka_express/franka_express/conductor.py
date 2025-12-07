@@ -37,7 +37,7 @@ class Conductor(Node):
             groupname='fer_arm',
             basename='base',
             accel_factor=0.1,
-            vel_factor=0.045,
+            vel_factor=0.055,
             max_cart_speed=0.2,
         )
         self.marker_frames = ['aruco_marker_6']
@@ -93,7 +93,7 @@ class Conductor(Node):
         trackPose, trackLen = await self.mapper.scanTrack()
 
         self.get_logger().info(f'car dict is {car_dict}')
-        await self.railer.rail(car_dict, None, None)
+        await self.railer.rail(car_dict, trackPose, trackLen)
         return response
 
     async def scanscene_callback(self, req, res):
