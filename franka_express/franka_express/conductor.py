@@ -103,7 +103,7 @@ class Conductor(Node):
 
         return res
     
-    async def scanscene_callback(self, req, res):
+    async def scantrack_callback(self, req, res):
         """Testing function to initiate the scanning of the car"""
         if self.mapper.state == mapper.State.Idle:
             self.mapper.state = mapper.State.Track
