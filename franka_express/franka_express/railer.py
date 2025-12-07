@@ -39,7 +39,7 @@ class Railer:
         # 10: 'nyc_caboose', 11: 'three_bay_hopper', 12: 'two_axle_low_wall_gondola'}
         # hard coding bogie height and bogie length since they are consistent across cars
         self.carMeasurements = {
-            0: self.genCarInfo(.0315, .045, .02, .0182, 0.048, True, 0.011, 0.03), # 40 ft reefer
+            1: self.genCarInfo(.0315, .045, .02, .0182, 0.048, True, 0.011, 0.03), # 40 ft reefer
             2: self.genCarInfo(.033, .0504, .01, .0191, 0.055, True, 0.011, 0.03), # nyc caboose
             # Need to impliment the rest of these
         }
@@ -88,6 +88,7 @@ class Railer:
             reportedCarPose: Pose
             reportedCarPose.position.z += self.gripper_offset
             self.conductor.get_logger().info(f'reported car pose is {reportedCarPose.orientation}')
+            reportedCarPose.position.z += 0.0345
 
             # PLAN PATH TO ABOVE THE CAR
             carPrePickupPose = deepcopy(reportedCarPose)
