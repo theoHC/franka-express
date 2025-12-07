@@ -84,7 +84,7 @@ class Conductor(Node):
 
         approxTrack.position.z = 0.5
 
-        await self.interface.planPathToPoseMsg(approxTrack, execImmediately=True)
+        await self.interface.Planner.planPathToPoseMsg(approxTrack, execImmediately=True)
 
         trackPose, trackLen = await self.mapper.scanTrack()
 

@@ -290,6 +290,6 @@ class Railer:
         }
 
     async def railer_gripperop(self, width):
-        realwidth = width - .014
+        realwidth = width - .0145
         await self.interface.Planner.operate_gripper_move(width=realwidth)
 
