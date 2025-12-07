@@ -83,6 +83,10 @@ class Conductor(Node):
         car_dict, approxTrack = await self.mapper.Yolo_Scan_Scene()
 
         approxTrack.position.z = 0.5
+        approxTrack.orientation.x = 1.0
+        approxTrack.orientation.y = 0.0
+        approxTrack.orientation.z = 0.0
+        approxTrack.orientation.w = 0.0
 
         await self.interface.Planner.planPathToPoseMsg(approxTrack, execImmediately=True)
 
