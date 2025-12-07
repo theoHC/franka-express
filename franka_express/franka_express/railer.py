@@ -62,7 +62,7 @@ class Railer:
             # Move car to track position
             track_offset = trackLen * track_fraction
             track_pose_st = self.build_track_pose(track_offset, car_info)
-            await self.place_car_on_track(track_pose_st)
+            await self.place_car_on_track(car_id=car_id, track_pose_st=track_pose_st)
 
             # Seat the bogies on the rails
             await self.seat_bogies(track_pose_st, car_id)
@@ -138,7 +138,7 @@ class Railer:
         self.conductor.get_logger().info(f'Built track pose with offset {track_offset}')
         return pose_st
 
-    async def place_car_on_track(self, track_pose_st: PoseStamped):
+    async def place_car_on_track(self, car_id,  track_pose_st: PoseStamped):
         """Move car from current position to track and release."""
         # Transform to base frame
         base_pose_st: PoseStamped = self.conductor.tf_buffer.transform(
@@ -156,7 +156,7 @@ class Railer:
 
         # Lower to place position
         place_pose = deepcopy(base_pose_st)
-        place_pose.pose.position.z += 0.06
+        place_pose.pose.position.z += self.carMeasurements[car_id]['placeHeight']
         place_pose.pose.orientation = self.TRACK_PLACE_QUAT
 
         self.conductor.get_logger().info('Lowering car onto track')
