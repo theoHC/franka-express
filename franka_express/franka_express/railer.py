@@ -87,7 +87,7 @@ class Railer:
 
         # Use vision to get precise car pose
         reported_pose: Pose = self.conductor.mapper.Yolo_Scan_Car(car_id)
-        reported_pose.position.z += self.GRIPPER_OFFSET + 0.0345
+        reported_pose.position.z += self.GRIPPER_OFFSET
 
         self.conductor.get_logger().info(f'Car detected with orientation {reported_pose.orientation}')
         return reported_pose
