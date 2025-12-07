@@ -122,17 +122,17 @@ class Railer:
                 execImmediately=True
             )
 
-            sleep(1)
-            await self.interface.Planner.planPathToPoseMsg( # TODO Should be cartesian path maybe?
-                carPickupPose,
-                execImmediately=True
-            )
-            await self.railer_gripperop(width=.06)
+            # sleep(1)
+            # await self.interface.Planner.planPathToPoseMsg( # TODO Should be cartesian path maybe?
+            #     carPickupPose,
+            #     execImmediately=True
+            # )
+            # await self.railer_gripperop(width=.06)
 
-            await self.interface.Planner.planPathToPoseMsg(
-                carPrePickupPose,
-                execImmediately=True
-            )
+            # await self.interface.Planner.planPathToPoseMsg(
+            #     carPrePickupPose,
+            #     execImmediately=True
+            # )
 
             # Third: get the target spot of the car
             trackfraction = len(cars) + 1 # TODO : FIX THIS
