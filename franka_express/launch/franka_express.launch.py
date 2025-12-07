@@ -74,20 +74,9 @@ def generate_launch_description():
     # Value of custom gripper offset is 0.035
     description.add_action(
         Node(
-            package='tf2_ros',
-            executable='static_transform_publisher',
-            name='static_camera_color_optical_frame_fer_hand_tcp',
-            arguments=[
-                '0.06132081236833961',
-                '0.0015440741788427944',
-                '-0.05168100301418838',
-                '-0.012635254537693045',
-                '-0.7011918990817352',
-                '0.003944272479216695',
-                '0.7128497132772991',
-                'camera_link',
-                'fer_hand_tcp'
-            ],
+            package='franka_express',  
+            executable='calibration_publisher',  
+            name='calibration_publisher',
             output='screen'
         )
     )
