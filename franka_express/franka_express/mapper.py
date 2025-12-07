@@ -24,6 +24,9 @@ from franka_express.track_detector import TrackDetector
 
 import math
 from scipy.spatial.transform import Rotation as R
+
+from time import sleep
+
 class State(Enum):
     Idle = auto(),
     Scan = auto(),
@@ -177,8 +180,8 @@ class Mapper:
                 else:
                     avgp = np.mean(plist, axis=0)
                     # Grab x,y,and z from this list
-                    car_id = key
-                    car_dict = self.node.railer.carMeasurements[car_id]
+                    # car_id = key
+                    # car_dict = self.node.railer.carMeasurements[car_id]
                     outDict[key] = avgp
                     # Add collision object for the train car
                     # self.interface.scene.AddBox(
@@ -201,7 +204,7 @@ class Mapper:
         self.objpointsbuffer = {}
 
         #we care only about the track
-        while len(self.objpointsbuffer[-1]) < 50:
+        while (not (-1 in self.objpointsbuffer)) or len(self.objpointsbuffer[-1]) < 50:
             spin_once(self.node)
         
         trackPose = self.carloc_averager(self.objpointsbuffer[-1])
@@ -373,6 +376,8 @@ class Mapper:
             # except Exception as e:
             #     self.node.get_logger().error(f"Error processing frame: {e}")
         elif self.state == State.Track:
+            cv_img_rgb = self.bridge.imgmsg_to_cv2(img, desired_encoding="bgr8")
+            cv_img_depth = self.bridge.imgmsg_to_cv2(depth, desired_encoding="passthrough")
             self.track_detector(cv_img_rgb, cv_img_depth, t_base)
             
 
@@ -394,6 +399,9 @@ class Mapper:
         points = self.trackdetector.detect_track(colorimg)
 
         points = np.array(points)
+
+        if points.shape[0] < 2:
+            return
 
         idx = np.argsort(points[:, 0])
         points = points[idx]
@@ -432,8 +440,8 @@ class Mapper:
                 self.objpointsbuffer[-1] = track_pose_list
 
     def get_scan_trackpose(self, m, b, points, depthimg, t_base):
-                # angle from horizontal
-        theta_h = np.arctan(m)
+        # angle from horizontal
+        theta_h = np.arctan(m) - np.pi/2
 
         quat = R.from_euler('zxy', [theta_h, math.pi, 0]).as_quat()
 
@@ -479,7 +487,7 @@ class Mapper:
         '''Add a detected car to the buffer, doing all the transforms and stuff'''
         cx, cy, quat = center
 
-        car_pose_base = self.image_to_3d_coords(cx, cy, cv_img_depth, t_base)
+        car_pose_base = self.image_to_base_pose(cx, cy, cv_img_depth, t_base)
 
         #Publish the detected position on the tf tree
         car_point_frame = TransformStamped()
