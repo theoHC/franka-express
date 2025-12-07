@@ -511,6 +511,7 @@ class Mapper:
         track_frame.transform.translation.x = startpointpose.position.x
         track_frame.transform.translation.y = startpointpose.position.y
         track_frame.transform.translation.z = startpointpose.position.z
+        track_frame.transform.translation.x = quat[0]
         track_frame.transform.rotation.y = quat[1]
         track_frame.transform.rotation.z = quat[2]
         track_frame.transform.rotation.w = quat[3]
