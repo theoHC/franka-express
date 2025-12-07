@@ -138,17 +138,7 @@ class Conductor(Node):
         """Do all the train stuff."""
         self.get_logger().info("starting to do train stuff")
 
-        car_dict, approxTrack = await self.mapper.Yolo_Scan_Scene()
-
-        approxTrack.position.z = 0.5
-        approxTrack.orientation.x = 1.0
-        approxTrack.orientation.y = 0.0
-        approxTrack.orientation.z = 0.0
-        approxTrack.orientation.w = 0.0
-
-        await self.interface.Planner.planPathToPoseMsg(approxTrack, execImmediately=True)
-
-        trackPose, trackLen = await self.mapper.scanTrack()
+        car_dict, trackPose, trackLen = await self.mapper.Yolo_Scan_Scene()
 
         self.get_logger().info(f'car dict is {car_dict}')
         await self.railer.rail(car_dict, trackPose, trackLen)

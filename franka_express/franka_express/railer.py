@@ -59,10 +59,12 @@ class Railer:
             # Pick up the car
             await self.pickup_car(car_pose, car_info)
 
+            return 
+
             # Move car to track position
             track_offset = trackLen * track_fraction
             track_pose_st = self.build_track_pose(track_offset, car_info)
-            await self.place_car_on_track(track_pose_st)
+            await self.place_car_on_track(car_id=car_id, track_pose_st=track_pose_st)
 
             # Seat the bogies on the rails
             await self.seat_bogies(track_pose_st, car_id)
@@ -87,7 +89,7 @@ class Railer:
 
         # Use vision to get precise car pose
         reported_pose: Pose = self.conductor.mapper.Yolo_Scan_Car(car_id)
-        reported_pose.position.z += self.GRIPPER_OFFSET + 0.0345
+        reported_pose.position.z += self.GRIPPER_OFFSET
 
         self.conductor.get_logger().info(f'Car detected with orientation {reported_pose.orientation}')
         return reported_pose
@@ -117,6 +119,7 @@ class Railer:
         self.conductor.get_logger().info(f'Lowering to pickup height: {pickup_pose.position.z}')
         await self.move_to_pose(pickup_pose)
 
+        return 
         # Grab the car
         await self.gripper_set(car_info['width'])
 
@@ -138,7 +141,7 @@ class Railer:
         self.conductor.get_logger().info(f'Built track pose with offset {track_offset}')
         return pose_st
 
-    async def place_car_on_track(self, track_pose_st: PoseStamped):
+    async def place_car_on_track(self, car_id,  track_pose_st: PoseStamped):
         """Move car from current position to track and release."""
         # Transform to base frame
         base_pose_st: PoseStamped = self.conductor.tf_buffer.transform(
@@ -156,7 +159,7 @@ class Railer:
 
         # Lower to place position
         place_pose = deepcopy(base_pose_st)
-        place_pose.pose.position.z += 0.06
+        place_pose.pose.position.z += self.carMeasurements[car_id]['placeHeight']
         place_pose.pose.orientation = self.TRACK_PLACE_QUAT
 
         self.conductor.get_logger().info('Lowering car onto track')
@@ -227,7 +230,7 @@ class Railer:
 
     async def cartesian_move(self, pose: Pose):
         """Execute a cartesian (straight-line) move."""
-        await self.interface.Planner.planCartesianPath([pose], execImmediately=True)
+        await self.interface.Planner.planCartesianPath([pose], execImmediately=True, orientation=True)
 
     async def gripper_open(self):
         """Open gripper fully."""

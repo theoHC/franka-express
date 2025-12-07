@@ -215,40 +215,48 @@ class Mapper:
             LocoScanPose.position.z = .5
             LocoScanPose.orientation = Quaternion(x=1.0, y=0.0, z=0.0, w=0.0)
 
-            self.node.interface.Planner.planPathToPoseMsg(LocoScanPose, executeImmediately=True)
+            await self.node.interface.Planner.planPathToPoseMsg(LocoScanPose, execImmediately=True)
 
-            LocoPose = await self.Yolo_Scan_Car(0)
+            LocoPose = self.Yolo_Scan_Car(0)
 
             LocoTF = pose_to_transform(LocoPose)
 
             LocoTFStampped = TransformStamped()
 
             LocoTFStampped.transform = LocoTF
+            LocoTFStampped.header.stamp = self.node.get_clock().now().to_msg()
             LocoTFStampped.child_frame_id = 'loco'
             LocoTFStampped.header.frame_id = 'base'
 
-            self.staticcaster.sendTransform(LocoTFStampped)
+            self.tf_broadcaster.sendTransform(LocoTFStampped)
+
+            while True:
+                try:
+                    self.tf_buffer.lookup_transform('loco', 'base', rclpy.time.Time())
+                    break
+                except:
+                    rclpy.spin_once(self.node, timeout_sec=2)
 
             LocoSpacePose = PoseStamped()
-            LocoSpacePose.pose.position.x = .2
+            LocoSpacePose.pose.position.x = .3
             LocoSpacePose.header.stamp = rclpy.time.Time().to_msg()
             LocoSpacePose.header.frame_id = 'loco'
-            BaseFrameTrackPose: PoseStamped = self.conductor.tf_buffer.transform(LocoSpacePose,
+            BaseFrameTrackPose: PoseStamped = self.tf_buffer.transform(LocoSpacePose,
                                                                             'base',
                                                                             timeout=rclpy.duration.Duration(seconds=0))
             
-            BaseFrameTrackPose.pose.z = .3
+            BaseFrameTrackPose.pose.position.z = .4
             BaseFrameTrackPose.pose.orientation = Quaternion(x=1.0, y=0.0, z=0.0, w=0.0)
 
-            await self.node.interface.Planner.planPathToPoseMsg(BaseFrameTrackPose, executeImmediately=True)
+            await self.node.interface.Planner.planPathToPoseMsg(BaseFrameTrackPose, execImmediately=True)
 
             trackPose, trackLen = await self.scanTrack()
 
-            self.objpointsbuffer.pop(0, None)
+            outDict.pop(0, None)
 
             return outDict, trackPose, trackLen
         else:
-            self.objpointsbuffer.pop(0, None)
+            outDict.pop(0, None)
 
             return outDict
     
