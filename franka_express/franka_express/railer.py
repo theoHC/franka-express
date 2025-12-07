@@ -37,14 +37,14 @@ class Railer:
         # 10: 'nyc_caboose', 11: 'three_bay_hopper', 12: 'two_axle_low_wall_gondola'}
         # hard coding bogie height and bogie length since they are consistent across cars
         self.carMeasurements = {
-            3: self.genCarInfo(.0338, .0544, .01, .0182, 0.048, True, 0.011, 0.03),
-            10: self.genCarInfo(.033, .0504, .01, .0191, 0.055, True, 0.011, 0.03),
+            0: self.genCarInfo(.0315, .0544, .01, .0182, 0.048, True, 0.011, 0.03), # 40 ft reefer
+            2: self.genCarInfo(.033, .0504, .01, .0191, 0.055, True, 0.011, 0.03), # nyc caboose
             # Need to impliment the rest of these
         }
         self.gripper_offset = .0345 #Custom EE offset
 
 
-    async def rail(self, cars, trackframe: str, tracklen: float):
+    async def rail(self, cars, trackTransform: TransformStamped, trackLen: float):
         """
         Rail cars onto track.
 
@@ -136,11 +136,12 @@ class Railer:
 
             # Third: get the target spot of the car
             trackfraction = len(cars) + 1 # TODO : FIX THIS
+            trackoffsetlen = trackLen * trackfraction
 
-            trackoffsetlen = tracklen * trackfraction
+            
 
             trackOffsetPose = PoseStamped()
-            trackOffsetPose.header.frame_id = trackframe
+            trackOffsetPose.header.frame_id = f'track_{trackFrame}'
             trackOffsetPose.header.stamp = self.conductor.get_clock().now().to_msg()
             trackOffsetPose.pose.position.x = trackoffsetlen
             trackOffsetPose.pose.position.z = car['grabHeight']

@@ -9,6 +9,7 @@ from tf2_ros.transform_broadcaster import (
     TransformBroadcaster,
     TransformStamped,
 )
+from tf2_ros.static_transform_broadcaster import StaticTransformBroadcaster
 from rclpy import spin_once
 from geometry_msgs.msg import Point, Quaternion, Transform, Pose, PoseStamped, PointStamped
 import numpy as np
@@ -42,6 +43,7 @@ class Mapper:
         self.interface = interface
         self.tf_buffer = self.node.tf_buffer
         self.tf_broadcaster = TransformBroadcaster(node)
+        self.static_broadcaster = StaticTransformBroadcaster(node)
         # self.callback = MutuallyExclusiveCallbackGroup()
         # Load planning scene for the table
         self.node.declare_parameter('scene', '')
