@@ -474,7 +474,7 @@ class Mapper:
         #Now, find the first and last points on the track
         startpoint = np.array([points[0, 0], m * points[0, 0] + b])
         endpoint = np.array([points[-1, 0], m * points[-1, 0]])
-
+        self.node.get_logger().info(f'Track pose stuff ')
         TrackPose = self.image_to_base_pose(startpoint[0], startpoint[1], depthimg, t_base)
 
         endpointpose = self.image_to_base_pose(endpoint[0], endpoint[1], depthimg, t_base)
