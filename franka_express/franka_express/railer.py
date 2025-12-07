@@ -138,6 +138,17 @@ class Railer:
         self.conductor.get_logger().info(f'Built track pose with offset {track_offset}')
         return pose_st
 
+<<<<<<< HEAD
+            baseFrameTrackPoseST.pose.position.z += 0.06
+            baseFrameTrackPoseST.pose.orientation = Quaternion( # for testing
+                x = 0.70710678,
+                y = 0.70710678,
+                z = 0.0,
+                w = 0.0,
+            )
+            self.conductor.get_logger().info(f'baseFrameTrackPoseST orient is {baseFrameTrackPoseST.pose.orientation}')
+            await self.interface.Planner.planCartesianPath(baseFrameTrackPoseST.pose, execImmediately=True)
+=======
     async def place_car_on_track(self, track_pose_st: PoseStamped):
         """Move car from current position to track and release."""
         # Transform to base frame
@@ -146,6 +157,7 @@ class Railer:
             'base',
             timeout=rclpy.duration.Duration(seconds=0)
         )
+>>>>>>> 13aaa594d65ca22d4e54794e4fdde7b3c9aaa143
 
         # Move to position above track first
         pre_dropoff = deepcopy(base_pose_st)
