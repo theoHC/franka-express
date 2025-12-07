@@ -103,7 +103,7 @@ class Railer:
             )
             # OPEN THE GRIPPER
             self.conductor.get_logger().info('opening gripper')
-            await self.railer_gripperop(width=.06)
+            await self.railer_gripperop(width=.08)
 
             carPickupPose = deepcopy(reportedCarPose)
 
@@ -119,45 +119,35 @@ class Railer:
             # GRAB THE CAR
             await self.railer_gripperop(width=carinfo['width'])
 
+            return
+
             await self.interface.Planner.planPathToPoseMsg(
                 carPrePickupPose,
                 execImmediately=True
             )
 
-            # sleep(1)
-            # await self.interface.Planner.planPathToPoseMsg( # TODO Should be cartesian path maybe?
-            #     carPickupPose,
-            #     execImmediately=True
-            # )
-            # await self.railer_gripperop(width=.06)
-
-            # await self.interface.Planner.planPathToPoseMsg(
-            #     carPrePickupPose,
-            #     execImmediately=True
-            # )
-
             # Third: get the target spot of the car
-            trackfraction = len(cars) + 1 # TODO : FIX THIS
+            trackfraction = 1/len(cars)
             self.conductor.get_logger().info(f'track fraction is {trackfraction}')
-            trackoffsetlen = trackLen * 0.1 # * trackfraction, just testing
+            trackoffsetlen = trackLen * trackfraction
             self.conductor.get_logger().info(f'len is {trackoffsetlen}')
-            try:
-                t = self.conductor.tf_buffer.lookup_transform(
-                    'base',
-                    'track',
-                    rclpy.time.Time()
-                )
-                self.conductor.get_logger().info(f"t is {t}")
-            except Exception as e:
-                self.conductor.get_logger().info(f'Could not transform base to track: {e}')
+            # try:
+            #     t = self.conductor.tf_buffer.lookup_transform(
+            #         'base',
+            #         'track',
+            #         rclpy.time.Time()
+            #     )
+            #     self.conductor.get_logger().info(f"t is {t}")
+            # except Exception as e:
+            #     self.conductor.get_logger().info(f'Could not transform base to track: {e}')
             
             trackOffsetPoseST = PoseStamped()
             trackOffsetPoseST.header.frame_id = 'track'
             trackOffsetPoseST.header.stamp = rclpy.time.Time().to_msg()
             trackOffsetPoseST.pose.position.x = trackoffsetlen
-            trackOffsetPoseST.pose.position.z = carinfo['placeHeight'] # TODO Add track height
+            trackOffsetPoseST.pose.position.z = -1 * carinfo['placeHeight'] # TODO Add track height
             trackOffsetPoseST.pose.orientation = Quaternion(
-                x=1.0, y=0.0, z=0.0, w=0.0
+                x=0.0, y=0.0, z=0.0, w=1.0
             )
             self.conductor.get_logger().info(f'track offsetPoseST y is {trackOffsetPoseST.pose.position.y}')
             self.conductor.get_logger().info("Moving to track pose")
@@ -165,12 +155,14 @@ class Railer:
             baseFrameTrackPoseST: PoseStamped = self.conductor.tf_buffer.transform(trackOffsetPoseST,
                                                                                    'base',
                                                                                    timeout=rclpy.duration.Duration(seconds=0))
-            baseFrameTrackPoseST.pose.orientation = Quaternion( # for testing
-                x = 0.70710678,
-                y = 0.70710678,
-                z = 0.0,
-                w = 0.0,
-            )
+
+            # baseFrameTrackPoseST.pose.orientation = Quaternion( # for testing
+            #     x = 0.70710678,
+            #     y = 0.70710678,
+            #     z = 0.0,
+            #     w = 0.0,
+            # )
+
             baseFrameTrackPosePreDropoff = deepcopy(baseFrameTrackPoseST)
             baseFrameTrackPosePreDropoff.pose.position.z += 0.2
 
@@ -184,6 +176,9 @@ class Railer:
                 baseFrameTrackPosePreDropoff.pose,
                 execImmediately=True
             )
+
+            return
+
             # MOVE TO PLACE THE CAR
             self.conductor.get_logger().info(f'baseFrameTrack pos is {baseFrameTrackPoseST.pose.position}')
             self.conductor.get_logger().info(f'baseFrameTrack orientation is {baseFrameTrackPoseST.pose.orientation}')

@@ -5,7 +5,7 @@ from rclpy.executors import ExternalShutdownException
 from rclpy.node import ParameterType, ParameterDescriptor
 import tf2_ros
 import geometry_msgs.msg
-from easy_handeye2.handeye_calibration import load_calibration
+from easy_handeye2.handeye_calibration import load_calibration, LOAD_CALIBRATION_FILE
 
 
 class HandeyePublisher(rclpy.node.Node):
@@ -45,7 +45,8 @@ class HandeyePublisher(rclpy.node.Node):
             # rclpy.shutdown()
             return             
 
-        self.calibration = load_calibration(self.name)
+        self.calibration = load_calibration(self.name)  
+
         parameters = self.calibration.parameters
         if parameters.calibration_type == 'eye_in_hand':
             orig = parameters.robot_effector_frame

@@ -172,6 +172,9 @@ class Mapper:
 
         outDict = {}
         self.node.get_logger().info(f'output dict is {self.objpointsbuffer}')
+
+        toRemove = []
+
         for key, plist in self.objpointsbuffer.items():
             self.node.get_logger().info('Looping through dict')
             #If we have less than 10 of a class, presume them to be incidental false IDs
@@ -180,7 +183,7 @@ class Mapper:
                 trackPose = self.carloc_averager(plist)
             else:
                 if len(plist) < 10 :
-                    self.objpointsbuffer.pop(key, None)
+                    toRemove.append(key)
                 else:
                     avgp = np.mean(plist, axis=0)
                     # Grab x,y,and z from this list
@@ -197,6 +200,9 @@ class Mapper:
                     #     car_dict['height'],
                     #     car_id
                     # )
+
+        for thing in toRemove:
+            self.objpointsbuffer.pop(key, None)
 
         self.state = State.Idle
 
@@ -413,7 +419,7 @@ class Mapper:
 
     def track_detector(self, colorimg, depthimg, t_base):
         points = self.trackdetector.detect_track(colorimg)
-        #self.trackdetector.visualize(colorimg)
+        self.trackdetector.visualize(colorimg)
 
         points = np.array(points)
 
