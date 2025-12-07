@@ -33,7 +33,7 @@ class Conductor(Node):
 
         self.interface = MotionPlanningInterface(
             node=self,
-            eename='fer_hand_tcp',
+            eename='custom_gripper',
             groupname='fer_arm',
             basename='base',
             accel_factor=0.1,
