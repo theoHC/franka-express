@@ -26,6 +26,8 @@ from franka_express.track_detector import TrackDetector
 import math
 from scipy.spatial.transform import Rotation as R
 
+from sensor_msgs.msg import JointState
+
 from time import sleep
 
 class State(Enum):
@@ -162,6 +164,21 @@ class Mapper:
         return track_frame, tracklen
     
     async def Yolo_Scan_Scene(self, newTrackflow = True):
+        ready_config = JointState()
+        ready_config.name = [
+            'fer_joint1',
+            'fer_joint2',
+            'fer_joint3',
+            'fer_joint4',
+            'fer_joint5',
+            'fer_joint6',
+            'fer_joint7'
+        ]
+        ready_config.position = self.interface.Planner.readyConfig
+        await self.interface.Planner.planPathToConfig(
+            end=ready_config,
+            execImmediately=True
+        )
         self.state = State.Scan
 
         self.objpointsbuffer = {}
