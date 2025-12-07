@@ -469,7 +469,7 @@ class Mapper:
         track_frame = TransformStamped()
         track_frame.header.stamp = self.node.get_clock().now().to_msg()
         track_frame.header.frame_id = 'fer_link0'
-        track_frame.child_frame_id = f'track_frame'
+        track_frame.child_frame_id = 'track'
         track_frame.transform.translation.x = TrackPose.position.x
         track_frame.transform.translation.y = TrackPose.position.y
         track_frame.transform.translation.z = TrackPose.position.z
