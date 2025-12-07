@@ -69,7 +69,16 @@ def generate_launch_description():
 
     realsense_pkg = FindPackageShare('realsense2_camera').find('realsense2_camera')
     realsense_launch = os.path.join(realsense_pkg, 'launch', 'rs_launch.py')
-
+    
+    description.add_action(
+        Node(
+            package='tf2_ros',
+            executable='static_transform_publisher',
+            name='static_tf_fer_hand_tcp_to_custom_gripper',
+            arguments=['0', '0', '0.0345', '0', '0', '0', 'fer_hand_tcp', 'custom_gripper'],
+            output='screen'
+        )
+    )
     description.add_action(
         IncludeLaunchDescription(
             PythonLaunchDescriptionSource(realsense_launch),
