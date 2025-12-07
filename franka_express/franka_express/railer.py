@@ -43,8 +43,6 @@ class Railer:
             2: self.genCarInfo(.033, .0504, .01, .0191, 0.055, True, 0.011, 0.03), # nyc caboose
             # Need to impliment the rest of these
         }
-        self.gripper_offset = .0345 #Custom EE offset
-
 
     async def rail(self, cars, trackFrame: str, trackLen: float):
         """
@@ -86,7 +84,6 @@ class Railer:
 
             reportedCarPose = self.conductor.mapper.Yolo_Scan_Car(car) # pose
             reportedCarPose: Pose
-            reportedCarPose.position.z += self.gripper_offset
             self.conductor.get_logger().info(f'reported car pose is {reportedCarPose.orientation}')
 
             # PLAN PATH TO ABOVE THE CAR
