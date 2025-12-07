@@ -223,7 +223,6 @@ class Mapper:
             BaseFrameTrackPose.pose.z = .3
             BaseFrameTrackPose.pose.orientation = Quaternion(x=1.0, y=0.0, z=0.0, w=0.0)
 
-
             await self.node.interface.Planner.planPathToPoseMsg(BaseFrameTrackPose, executeImmediately=True)
 
             trackPose, trackLen = await self.scanTrack()
