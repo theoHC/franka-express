@@ -58,6 +58,8 @@ class Conductor(Node):
         
         self.create_service(Empty, '/scanscene', self.scanscene_callback, callback_group=self.cbgroup)
 
+        self.create_service(Empty, '/scantrack', self.scantrack_callback, callback_group=self.cbgroup)
+
         self.create_subscription(Float64, '/carpinchtest', self.carpinchtest_callback, callback_group=self.cbgroup, qos_profile=10)
         self.pinched = False
 
@@ -101,6 +103,17 @@ class Conductor(Node):
 
         return res
     
+    async def scanscene_callback(self, req, res):
+        """Testing function to initiate the scanning of the car"""
+        if self.mapper.state == mapper.State.Idle:
+            self.mapper.state = mapper.State.Track
+            self.mapper.dobuffer = False
+        else :
+            self.mapper.state = mapper.State.Idle
+            self.mapper.dobuffer = True
+
+        return res
+
     async def carpinchtest_callback(self, width: Float64):
         await self.railer.railer_gripperop(width.data)
 
