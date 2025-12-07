@@ -198,9 +198,9 @@ class Mapper:
             LocoScanPose.position.z = .5
             LocoScanPose.orientation = Quaternion(x=1.0, y=0.0, z=0.0, w=0.0)
 
-            self.node.interface.Planner.planPathToPoseMsg(LocoScanPose, executeImmediately=True)
+            self.node.interface.Planner.planPathToPoseMsg(LocoScanPose, execImmediately=True)
 
-            LocoPose = await self.Yolo_Scan_Car(0)
+            LocoPose = self.Yolo_Scan_Car(0)
 
             LocoTF = pose_to_transform(LocoPose)
 
@@ -216,7 +216,7 @@ class Mapper:
             LocoSpacePose.pose.position.x = .2
             LocoSpacePose.header.stamp = rclpy.time.Time().to_msg()
             LocoSpacePose.header.frame_id = 'loco'
-            BaseFrameTrackPose: PoseStamped = self.conductor.tf_buffer.transform(LocoSpacePose,
+            BaseFrameTrackPose: PoseStamped = self.node.tf_buffer.transform(LocoSpacePose,
                                                                             'base',
                                                                             timeout=rclpy.duration.Duration(seconds=0))
             
@@ -413,9 +413,6 @@ class Mapper:
                 annotated_frame = results[0].plot()
                 cv.imshow("Train Detector", annotated_frame)
                 cv.waitKey(1)
-                
-                if self.state == State.Scan:
-                    self.track_detector(cv_img_rgb, cv_img_depth, t_base)
 
             # except Exception as e:
             #     self.node.get_logger().error(f"Error processing frame: {e}")
