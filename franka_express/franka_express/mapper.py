@@ -162,6 +162,7 @@ class Mapper:
         return track_frame, tracklen
     
     async def Yolo_Scan_Scene(self, newTrackflow = True, caronly=False):
+
         self.state = State.Scan
 
         self.objpointsbuffer = {}
