@@ -79,7 +79,7 @@ class Railer:
             self.conductor.get_logger().info('Moving to scan pose')
             await self.interface.Planner.planPathToPoseMsg(
                 ScanPose,
-                execImmediately=False
+                execImmediately=True
             )
              
             # Second: Grab the car  
@@ -99,7 +99,7 @@ class Railer:
 
             await self.interface.Planner.planPathToPoseMsg(
                 carPrePickupPose,
-                execImmediately=False
+                execImmediately=True
             )
             # OPEN THE GRIPPER
             self.conductor.get_logger().info('opening gripper')
@@ -114,26 +114,26 @@ class Railer:
             # MOVE TO GRAB THE CAR
             await self.interface.Planner.planPathToPoseMsg(
                 carPickupPose,
-                execImmediately=False
+                execImmediately=True
             )
             # GRAB THE CAR
             await self.railer_gripperop(width=carinfo['width'])
 
             await self.interface.Planner.planPathToPoseMsg(
                 carPrePickupPose,
-                execImmediately=False
+                execImmediately=True
             )
 
             # sleep(1)
             # await self.interface.Planner.planPathToPoseMsg( # TODO Should be cartesian path maybe?
             #     carPickupPose,
-            #     execImmediately=False
+            #     execImmediately=True
             # )
             # await self.railer_gripperop(width=.06)
 
             # await self.interface.Planner.planPathToPoseMsg(
             #     carPrePickupPose,
-            #     execImmediately=False
+            #     execImmediately=True
             # )
 
             # Third: get the target spot of the car
@@ -172,8 +172,8 @@ class Railer:
             self.conductor.get_logger().info(
                 f'planning path to pos {baseFrameTrackPosePreDropoff.pose.position.x}, {baseFrameTrackPosePreDropoff.pose.position.y}, {baseFrameTrackPosePreDropoff.pose.position.z}')
             await self.interface.Planner.planPathToPoseMsg(
-                baseFrameTrackPosePreDropoff,
-                execImmediately=False
+                baseFrameTrackPosePreDropoff.pose,
+                execImmediately=True
             )
             # MOVE TO PLACE THE CAR
             await self.interface.Planner.planPathToPoseMsg(baseFrameTrackPoseST.pose, execImmediately=False)
