@@ -20,6 +20,7 @@ from tf2_ros import (
 from franka_express import mapper, railer
 
 from std_srvs.srv import Empty
+from std_msgs.msg import Float64
 from std_srvs.srv import Trigger
 
 
@@ -36,7 +37,7 @@ class Conductor(Node):
             groupname='fer_arm',
             basename='base',
             accel_factor=0.1,
-            vel_factor=0.045,
+            vel_factor=0.055,
             max_cart_speed=0.2,
         )
         self.marker_frames = ['aruco_marker_6']
@@ -56,6 +57,11 @@ class Conductor(Node):
         self.delay_clearing = self.create_timer(5.0, self.clear_scene)
         
         self.create_service(Empty, '/scanscene', self.scanscene_callback, callback_group=self.cbgroup)
+
+        self.create_service(Empty, '/scantrack', self.scantrack_callback, callback_group=self.cbgroup)
+
+        self.create_subscription(Float64, '/carpinchtest', self.carpinchtest_callback, callback_group=self.cbgroup, qos_profile=10)
+        self.pinched = False
 
     # Citation CHAT GPT
     def clear_scene(self):
@@ -77,13 +83,17 @@ class Conductor(Node):
         car_dict, approxTrack = await self.mapper.Yolo_Scan_Scene()
 
         approxTrack.position.z = 0.5
+        approxTrack.orientation.x = 1.0
+        approxTrack.orientation.y = 0.0
+        approxTrack.orientation.z = 0.0
+        approxTrack.orientation.w = 0.0
 
-        await self.interface.planPathToPoseMsg(approxTrack, execImmediately=True)
+        await self.interface.Planner.planPathToPoseMsg(approxTrack, execImmediately=True)
 
         trackPose, trackLen = await self.mapper.scanTrack()
 
         self.get_logger().info(f'car dict is {car_dict}')
-        await self.railer.rail(car_dict, None, None)
+        await self.railer.rail(car_dict, trackPose, trackLen)
         return response
 
     async def scanscene_callback(self, req, res):
@@ -96,6 +106,20 @@ class Conductor(Node):
             self.mapper.dobuffer = True
 
         return res
+    
+    async def scantrack_callback(self, req, res):
+        """Testing function to initiate the scanning of the car"""
+        if self.mapper.state == mapper.State.Idle:
+            self.mapper.state = mapper.State.Track
+            self.mapper.dobuffer = False
+        else :
+            self.mapper.state = mapper.State.Idle
+            self.mapper.dobuffer = True
+
+        return res
+
+    async def carpinchtest_callback(self, width: Float64):
+        await self.railer.railer_gripperop(width.data)
 
     def genCarApproxTag(
         self,

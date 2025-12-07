@@ -9,6 +9,7 @@ from tf2_ros.transform_broadcaster import (
     TransformBroadcaster,
     TransformStamped,
 )
+from tf2_ros.static_transform_broadcaster import StaticTransformBroadcaster
 from rclpy import spin_once
 from geometry_msgs.msg import Point, Quaternion, Transform, Pose, PoseStamped, PointStamped
 import numpy as np
@@ -20,10 +21,13 @@ from ultralytics import YOLO
 from sensor_msgs.msg import Image, CameraInfo
 from message_filters import ApproximateTimeSynchronizer, Subscriber
 
-from track_detector import TrackDetector
+from franka_express.track_detector import TrackDetector
 
 import math
 from scipy.spatial.transform import Rotation as R
+
+from time import sleep
+
 class State(Enum):
     Idle = auto(),
     Scan = auto(),
@@ -39,6 +43,7 @@ class Mapper:
         self.interface = interface
         self.tf_buffer = self.node.tf_buffer
         self.tf_broadcaster = TransformBroadcaster(node)
+        self.static_broadcaster = StaticTransformBroadcaster(node)
         # self.callback = MutuallyExclusiveCallbackGroup()
         # Load planning scene for the table
         self.node.declare_parameter('scene', '')
@@ -81,13 +86,15 @@ class Mapper:
                                               slop=.05)
         self.ts.registerCallback(self.image_callback)
 
-        self.trackdetecor = TrackDetector()
+        self.trackdetector = TrackDetector()
 
         self.state = State.Idle
         #Dict from class to points in the Base frame
         self.objpointsbuffer = {}
 
         self.dobuffer = True
+
+        self.staticcaster = StaticTransformBroadcaster(self.node, 10)
 
 
     def set_scene(self):
@@ -177,38 +184,55 @@ class Mapper:
                 else:
                     avgp = np.mean(plist, axis=0)
                     # Grab x,y,and z from this list
-                    car_id = key
-                    car_dict = self.node.railer.carMeasurements[car_id]
+                    # car_id = key
+                    # car_dict = self.node.railer.carMeasurements[car_id]
                     outDict[key] = avgp
                     # Add collision object for the train car
-                    self.interface.scene.AddBox(
-                        avgp[0],
-                        avgp[1],
-                        avgp[2],
-                        car_dict['length'],
-                        car_dict['width'],
-                        car_dict['height'],
-                        car_id
-                    )
+                    # self.interface.scene.AddBox(
+                    #     avgp[0],
+                    #     avgp[1],
+                    #     avgp[2],
+                    #     car_dict['length'],
+                    #     car_dict['width'],
+                    #     car_dict['height'],
+                    #     car_id
+                    # )
 
         self.state = State.Idle
 
         return outDict, trackPose
     
     async def scanTrack(self):
-        self.state = State.Scan
+        self.state = State.Track
 
         self.objpointsbuffer = {}
 
         #we care only about the track
-        while len(self.objpointsbuffer[-1]) < 50:
+        while (not (-1 in self.objpointsbuffer)) or len(self.objpointsbuffer[-1]) < 50:
             spin_once(self.node)
         
         trackPose = self.carloc_averager(self.objpointsbuffer[-1])
 
         trackLen = self.objpointsbuffer[-1][7]
 
-        return trackPose, trackLen
+        trackFrame = TransformStamped()
+
+        trackFrame.header.frame_id = 'base'
+        trackFrame.child_frame_id = 'track'
+        trackFrame.transform.translation.x = trackPose.position.x
+        trackFrame.transform.translation.y = trackPose.position.y
+        trackFrame.transform.translation.z = trackPose.position.z
+
+        trackFrame.transform.rotation.x = trackPose.orientation.x
+        trackFrame.transform.rotation.y = trackPose.orientation.y
+        trackFrame.transform.rotation.z = trackPose.orientation.z
+        trackFrame.transform.rotation.w = trackPose.orientation.w
+
+        self.staticcaster.sendTransform(trackFrame)
+
+        self.state = State.Idle
+
+        return 'track', trackLen
 
     def Yolo_Scan_Car(self, car):
         '''
@@ -359,6 +383,8 @@ class Mapper:
             # except Exception as e:
             #     self.node.get_logger().error(f"Error processing frame: {e}")
         elif self.state == State.Track:
+            cv_img_rgb = self.bridge.imgmsg_to_cv2(img, desired_encoding="bgr8")
+            cv_img_depth = self.bridge.imgmsg_to_cv2(depth, desired_encoding="passthrough")
             self.track_detector(cv_img_rgb, cv_img_depth, t_base)
             
 
@@ -377,9 +403,12 @@ class Mapper:
         return point_base
 
     def track_detector(self, colorimg, depthimg, t_base):
-        points = self.trackdetecor.detect_track(colorimg)
+        points = self.trackdetector.detect_track(colorimg)
 
         points = np.array(points)
+
+        if points.shape[0] < 2:
+            return
 
         idx = np.argsort(points[:, 0])
         points = points[idx]
@@ -405,6 +434,10 @@ class Mapper:
         track_pose_list = np.array([[TrackPose.position.x,
                             TrackPose.position.y,
                             TrackPose.position.z,
+                            TrackPose.orientation.x,
+                            TrackPose.orientation.y,
+                            TrackPose.orientation.z,
+                            TrackPose.orientation.w
                             ]])
 
         if self.dobuffer:
@@ -414,8 +447,8 @@ class Mapper:
                 self.objpointsbuffer[-1] = track_pose_list
 
     def get_scan_trackpose(self, m, b, points, depthimg, t_base):
-                # angle from horizontal
-        theta_h = np.arctan(m)
+        # angle from horizontal
+        theta_h = np.arctan(m) - np.pi/2
 
         quat = R.from_euler('zxy', [theta_h, math.pi, 0]).as_quat()
 
@@ -437,6 +470,20 @@ class Mapper:
                             TrackLen
                             ]])
 
+        #Publish the detected position on the tf tree
+        track_frame = TransformStamped()
+        track_frame.header.stamp = self.node.get_clock().now().to_msg()
+        track_frame.header.frame_id = 'fer_link0'
+        track_frame.child_frame_id = 'track'
+        track_frame.transform.translation.x = TrackPose.position.x
+        track_frame.transform.translation.y = TrackPose.position.y
+        track_frame.transform.translation.z = TrackPose.position.z
+        track_frame.transform.rotation.x = quat[0]
+        track_frame.transform.rotation.y = quat[1]
+        track_frame.transform.rotation.z = quat[2]
+        track_frame.transform.rotation.w = quat[3]
+        self.tf_broadcaster.sendTransform(track_frame)
+
         if self.dobuffer :
             if -1 in self.objpointsbuffer:
                 self.objpointsbuffer[-1] = np.vstack((self.objpointsbuffer[-1], track_pose_list))
@@ -447,7 +494,7 @@ class Mapper:
         '''Add a detected car to the buffer, doing all the transforms and stuff'''
         cx, cy, quat = center
 
-        car_pose_base = self.image_to_3d_coords(cx, cy, cv_img_depth, t_base)
+        car_pose_base = self.image_to_base_pose(cx, cy, cv_img_depth, t_base)
 
         #Publish the detected position on the tf tree
         car_point_frame = TransformStamped()
