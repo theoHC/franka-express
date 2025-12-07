@@ -163,7 +163,7 @@ class Railer:
         place_pose.pose.orientation = self.TRACK_PLACE_QUAT
 
         self.conductor.get_logger().info('Lowering car onto track')
-        await self.move_to_pose(place_pose.pose)
+        await self.cartesian_move(place_pose.pose)
 
         # Release car
         await self.gripper_set(0.06)
