@@ -77,7 +77,7 @@ def generate_launch_description():
             package='tf2_ros',
             executable='static_transform_publisher',
             name='static_tf_fer_hand_to_fer_hand_tcp',
-            arguments=['0', '0', '0.0448', '0', '0', '0', 'fer_hand', 'fer_hand_tcp'],
+            arguments=['0', '0', '0.138', '0', '0', '0', 'fer_hand', 'fer_hand_tcp'],
             output='screen'
         )
     )
