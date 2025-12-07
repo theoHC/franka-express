@@ -390,6 +390,11 @@ class Mapper:
 
     def image_to_base_pose(self, imx, imy, depthimg, t_base):
         depth = depthimg[int(imy), int(imx)] / 1000.0
+
+        if depth <= 0 or depth > 5.0:  # 0 to 5 meters valid range
+            self.node.get_logger().warn(f'Invalid depth value: {depth}m')
+            return None
+
         X = (imx - self.cx) * depth/ self.fx
         Y = (imy - self.cy) * depth/ self.fy
 
@@ -408,6 +413,16 @@ class Mapper:
         points = np.array(points)
 
         if points.shape[0] < 2:
+            return
+
+
+        # Validate points are within image bounds
+        h, w = depthimg.shape[:2]
+        valid_mask = (points[:, 0] >= 0) & (points[:, 0] < w) & (points[:, 1] >= 0) & (points[:, 1] < h)
+        points = points[valid_mask]
+        
+        if points.shape[0] < 2:
+            self.node.get_logger().warn('Not enough valid track points after filtering')
             return
 
         idx = np.argsort(points[:, 0])
@@ -454,15 +469,29 @@ class Mapper:
 
         #Now, find the first and last points on the track
         startpoint = np.array([points[0, 0], m * points[0, 0] + b])
-        endpoint = np.array([points[-1, 0], m * points[-1, 0]])
+        # endpoint = np.array([points[-1, 0], m * points[-1, 0]])
+        endpoint = np.array([points[-1, 0], m * points[-1, 0] + b])
 
-        TrackPose = self.image_to_base_pose(startpoint[0], startpoint[1], depthimg, t_base)
+        startpointpose = self.image_to_base_pose(startpoint[0], startpoint[1], depthimg, t_base)
+        endpointpose = self.image_to_base_pose(endpoint[0], endpoint[1], depthimg, t_base)
 
-        TrackLen = np.linalg.norm(startpoint - endpoint)
+        # Check for invalid poses
+        if startpointpose is None or endpointpose is None:
+            self.node.get_logger().warn('Failed to compute track pose - invalid image coordinates')
+            return
 
-        track_pose_list = np.array([[TrackPose.position.x,
-                            TrackPose.position.y,
-                            TrackPose.position.z,
+        # Calculate track length in 3D space (more accurate than pixel distance)
+        TrackLen = np.sqrt(
+            (endpointpose.position.x - startpointpose.position.x)**2 +
+            (endpointpose.position.y - startpointpose.position.y)**2 +
+            (endpointpose.position.z - startpointpose.position.z)**2
+        )
+
+        # TrackLen = np.linalg.norm(startpoint - endpoint)
+
+        track_pose_list = np.array([[startpointpose.position.x,
+                            startpointpose.position.y,
+                            startpointpose.position.z,
                             quat[0],
                             quat[1],
                             quat[2],
@@ -475,10 +504,9 @@ class Mapper:
         track_frame.header.stamp = self.node.get_clock().now().to_msg()
         track_frame.header.frame_id = 'fer_link0'
         track_frame.child_frame_id = 'track'
-        track_frame.transform.translation.x = TrackPose.position.x
-        track_frame.transform.translation.y = TrackPose.position.y
-        track_frame.transform.translation.z = TrackPose.position.z
-        track_frame.transform.rotation.x = quat[0]
+        track_frame.transform.translation.x = startpointpose.position.x
+        track_frame.transform.translation.y = startpointpose.position.y
+        track_frame.transform.translation.z = startpointpose.position.z
         track_frame.transform.rotation.y = quat[1]
         track_frame.transform.rotation.z = quat[2]
         track_frame.transform.rotation.w = quat[3]
