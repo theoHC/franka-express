@@ -413,6 +413,7 @@ class Mapper:
 
     def track_detector(self, colorimg, depthimg, t_base):
         points = self.trackdetector.detect_track(colorimg)
+        #self.trackdetector.visualize(colorimg)
 
         points = np.array(points)
 

@@ -37,7 +37,7 @@ class Conductor(Node):
             groupname='fer_arm',
             basename='base',
             accel_factor=0.1,
-            vel_factor=0.055,
+            vel_factor=0.065,
             max_cart_speed=0.2,
         )
         self.marker_frames = ['aruco_marker_6']
