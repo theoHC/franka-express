@@ -92,7 +92,6 @@ class Railer:
 
             # PLAN PATH TO ABOVE THE CAR
             carPrePickupPose = deepcopy(reportedCarPose)
-            self.conductor.get_logger().info(f'car pre pickup pose is {carPrePickupPose.orientation}')
 
             carPrePickupPose.position.z += .07
 
@@ -166,10 +165,19 @@ class Railer:
             baseFrameTrackPoseST: PoseStamped = self.conductor.tf_buffer.transform(trackOffsetPoseST,
                                                                                    'base',
                                                                                    timeout=rclpy.duration.Duration(seconds=0))
+            baseFrameTrackPoseST.pose.orientation = Quaternion( # for testing
+                x = 0.70710678,
+                y = 0.70710678,
+                z = 0.0,
+                w = 0.0,
+            )
             baseFrameTrackPosePreDropoff = deepcopy(baseFrameTrackPoseST)
             baseFrameTrackPosePreDropoff.pose.position.z += 0.2
 
             # MOVE TO JUST ABOVE THE TRACK
+            self.conductor.get_logger().info(f'Track pre dropoff orientation is {baseFrameTrackPosePreDropoff.pose.orientation}')
+            #  For testing baseFrameTrackPosePreDropoff.pose.orientation = Quaternion(x=1.0, y=0.0, z=0.0, w=0.0)
+
             self.conductor.get_logger().info(
                 f'planning path to pos {baseFrameTrackPosePreDropoff.pose.position.x}, {baseFrameTrackPosePreDropoff.pose.position.y}, {baseFrameTrackPosePreDropoff.pose.position.z}')
             await self.interface.Planner.planPathToPoseMsg(
@@ -177,7 +185,42 @@ class Railer:
                 execImmediately=True
             )
             # MOVE TO PLACE THE CAR
-            await self.interface.Planner.planPathToPoseMsg(baseFrameTrackPoseST.pose, execImmediately=False)
+            self.conductor.get_logger().info(f'baseFrameTrack pos is {baseFrameTrackPoseST.pose.position}')
+            self.conductor.get_logger().info(f'baseFrameTrack orientation is {baseFrameTrackPoseST.pose.orientation}')
+            from scipy.spatial.transform import Rotation as R
+
+            qx = baseFrameTrackPoseST.pose.orientation.x
+            qy = baseFrameTrackPoseST.pose.orientation.y
+            qz = baseFrameTrackPoseST.pose.orientation.z
+            qw = baseFrameTrackPoseST.pose.orientation.w
+            self.conductor.get_logger().info(f'q_old is {[qx,qy,qz,qw]}')
+            q_orig = np.array([qx, qy, qz, qw])
+
+            # Build Rotation object
+            r_orig = R.from_quat(q_orig)
+
+            # Rotation of +90 degrees about Z
+            r_z90 = R.from_euler('z', -90, degrees=True)
+
+            # Compose rotations: new = Z90 * original
+            r_new = r_z90 * r_orig
+            # Convert back to quaternion (x, y, z, w)
+            q_new = r_new.as_quat()
+            self.conductor.get_logger().info(f'q_new is {q_new}')
+            # baseFrameTrackPoseST.pose.orientation.x = q_new[0]
+            # baseFrameTrackPoseST.pose.orientation.y = q_new[1]
+            # baseFrameTrackPoseST.pose.orientation.z = q_new[2]
+            # baseFrameTrackPoseST.pose.orientation.w = q_new[3]
+
+            baseFrameTrackPoseST.pose.position.z += 0.06
+            baseFrameTrackPoseST.pose.orientation = Quaternion( # for testing
+                x = 0.70710678,
+                y = 0.70710678,
+                z = 0.0,
+                w = 0.0,
+            )
+            self.conductor.get_logger().info(f'baseFrameTrackPoseST orient is {baseFrameTrackPoseST.pose.orientation}')
+            await self.interface.Planner.planPathToPoseMsg(baseFrameTrackPoseST.pose, execImmediately=True)
 
             await self.railer_gripperop(width = 0.06)
             # self.interface.scene.Detach(car['frame'])
@@ -193,7 +236,7 @@ class Railer:
             # Move to the pose in the base frame
             self.conductor.get_logger().info('Moving to front bogie pose in base frame')
             # MOVE TO BOGIE LOCATION
-            await self.interface.Planner.planCartesianPath([OffsetBogiePoseST.pose], execImmediately=False)
+            await self.interface.Planner.planCartesianPath([OffsetBogiePoseST.pose], execImmediately=True)
 
             # CLOSE GRIPPER
             await self.railer_gripperop(width=0.028) # bogie width
@@ -203,10 +246,10 @@ class Railer:
             baseOffsetBogiePoseSTLift.pose.position.z += 0.003 # 3 mm, slightly above the rails
 
             # LIFT CAR OFF THE TRACK
-            await self.interface.Planner.planCartesianPath([baseOffsetBogiePoseSTLift.pose], execImmediately=False)
+            await self.interface.Planner.planCartesianPath([baseOffsetBogiePoseSTLift.pose], execImmediately=True)
 
             # PLACE CAR BACK DOWN
-            await self.interface.Planner.planCartesianPath([OffsetBogiePoseST.pose], execImmediately=False)
+            await self.interface.Planner.planCartesianPath([OffsetBogiePoseST.pose], execImmediately=True)
             
             # OPEN THE GRIPPER
             await self.railer_gripperop(width=0.06)
@@ -221,7 +264,7 @@ class Railer:
 
             # MOVE TO THE BACK BOGIE
             self.conductor.get_logger().info('Moving to back bogie pose in base frame')
-            await self.interface.Planner.planCartesianPath([OffsetBogiePoseSTBack.pose], execImmediately=False)
+            await self.interface.Planner.planCartesianPath([OffsetBogiePoseSTBack.pose], execImmediately=True)
 
             # CLOSE THE GRIPPER
             await self.railer_gripperop(width=0.028)
@@ -229,10 +272,10 @@ class Railer:
             # LIFT CAR OFF THE TRACK
             OffsetBogiePoseSTBackLift = deepcopy(OffsetBogiePoseSTBack)
             OffsetBogiePoseSTBackLift.pose.position.z + 0.003
-            await self.interface.Planner.planCartesianPath([OffsetBogiePoseSTBackLift.pose], execImmediately=False)
+            await self.interface.Planner.planCartesianPath([OffsetBogiePoseSTBackLift.pose], execImmediately=True)
 
             # PLACE THE CAR BACK DOWN
-            await self.interface.Planner.planCartesianPath([OffsetBogiePoseSTBack.pose], execImmediately=False)
+            await self.interface.Planner.planCartesianPath([OffsetBogiePoseSTBack.pose], execImmediately=True)
 
     async def operate_bogie(self, poseST: PoseStamped, car, front = True):
         '''Grab the bogie in the positive x direction of the car.
