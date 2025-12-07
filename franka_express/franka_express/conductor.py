@@ -73,10 +73,15 @@ class Conductor(Node):
     async def doTrainStuff(self, request, response):
         """Do all the train stuff."""
         self.get_logger().info("starting to do train stuff")
-        # track_frame, tracklen = await self.mapper.arucomap(
-        #     self.marker_frames
-        # )
-        car_dict = await self.mapper.Yolo_Scan_Scene()
+
+        car_dict, approxTrack = await self.mapper.Yolo_Scan_Scene()
+
+        approxTrack.position.z = 0.5
+
+        await self.interface.planPathToPoseMsg(approxTrack, execImmediately=True)
+
+        trackPose, trackLen = await self.mapper.scanTrack()
+
         self.get_logger().info(f'car dict is {car_dict}')
         await self.railer.rail(car_dict, None, None)
         return response
