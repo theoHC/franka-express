@@ -59,6 +59,8 @@ class Railer:
             # Pick up the car
             await self.pickup_car(car_pose, car_info)
 
+            return 
+
             # Move car to track position
             track_offset = trackLen * track_fraction
             track_pose_st = self.build_track_pose(track_offset, car_info)
@@ -117,6 +119,7 @@ class Railer:
         self.conductor.get_logger().info(f'Lowering to pickup height: {pickup_pose.position.z}')
         await self.move_to_pose(pickup_pose)
 
+        return 
         # Grab the car
         await self.gripper_set(car_info['width'])
 
