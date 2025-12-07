@@ -230,6 +230,8 @@ class Mapper:
 
         self.staticcaster.sendTransform(trackFrame)
 
+        self.state = State.Idle
+
         return 'track', trackLen
 
     def Yolo_Scan_Car(self, car):
