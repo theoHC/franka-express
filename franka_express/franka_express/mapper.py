@@ -387,8 +387,8 @@ class Mapper:
                 cv.imshow("Train Detector", annotated_frame)
                 cv.waitKey(1)
                 
-                if self.state == State.Scan:
-                    self.track_detector(cv_img_rgb, cv_img_depth, t_base)
+                # if self.state == State.Scan:
+                #     self.track_detector(cv_img_rgb, cv_img_depth, t_base)
 
             # except Exception as e:
             #     self.node.get_logger().error(f"Error processing frame: {e}")
