@@ -9,6 +9,7 @@ from tf2_ros.transform_broadcaster import (
     TransformBroadcaster,
     TransformStamped,
 )
+from tf2_ros.static_transform_broadcaster import StaticTransformBroadcaster
 from rclpy import spin_once
 from geometry_msgs.msg import Point, Quaternion, Transform, Pose, PoseStamped, PointStamped
 import numpy as np
@@ -91,6 +92,8 @@ class Mapper:
         self.objpointsbuffer = {}
 
         self.dobuffer = True
+
+        self.staticcaster = StaticTransformBroadcaster(self.node, 10)
 
 
     def set_scene(self):
@@ -216,16 +219,17 @@ class Mapper:
         trackFrame.header.frame_id = 'base'
         trackFrame.child_frame_id = 'track'
         trackFrame.transform.translation.x = trackPose.position.x
-        trackFrame.transform.translation.y = trackPose.position.x
-        trackFrame.transform.translation.z = trackPose.position.x
+        trackFrame.transform.translation.y = trackPose.position.y
+        trackFrame.transform.translation.z = trackPose.position.z
 
         trackFrame.transform.rotation.x = trackPose.orientation.x
         trackFrame.transform.rotation.y = trackPose.orientation.y
         trackFrame.transform.rotation.z = trackPose.orientation.z
         trackFrame.transform.rotation.w = trackPose.orientation.w
 
+        self.staticcaster.sendTransform(trackFrame)
 
-        return trackFrame, trackLen
+        return 'track', trackLen
 
     def Yolo_Scan_Car(self, car):
         '''
