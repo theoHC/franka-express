@@ -213,7 +213,11 @@ class Mapper:
         
         trackPose = self.carloc_averager(self.objpointsbuffer[-1])
 
-        trackLen = self.objpointsbuffer[-1][7]
+        self.node.get_logger().info(f'track points: {self.objpointsbuffer[-1]}')
+
+        trackLen = np.mean(np.array(self.objpointsbuffer[-1]), axis=0)[-1]
+
+        self.node.get_logger().info(f'track len: {trackLen}')
 
         trackFrame = TransformStamped()
 
@@ -231,7 +235,7 @@ class Mapper:
         self.staticcaster.sendTransform(trackFrame)
 
         self.state = State.Idle
-
+        self.node.get_logger().info(f'track length is {trackLen}')
         return 'track', trackLen
 
     def Yolo_Scan_Car(self, car):
@@ -458,7 +462,9 @@ class Mapper:
 
         TrackPose = self.image_to_base_pose(startpoint[0], startpoint[1], depthimg, t_base)
 
-        TrackLen = np.linalg.norm(startpoint - endpoint)
+        endpointpose = self.image_to_base_pose(endpoint[0], endpoint[1], depthimg, t_base)
+
+        TrackLen = np.linalg.norm(np.array([TrackPose.position.x - endpointpose.position.x, TrackPose.position.y - endpointpose.position.y]))
 
         track_pose_list = np.array([[TrackPose.position.x,
                             TrackPose.position.y,

@@ -79,7 +79,7 @@ class Railer:
             self.conductor.get_logger().info('Moving to scan pose')
             await self.interface.Planner.planPathToPoseMsg(
                 ScanPose,
-                execImmediately=True
+                execImmediately=False
             )
              
             # Second: Grab the car  
@@ -99,7 +99,7 @@ class Railer:
 
             await self.interface.Planner.planPathToPoseMsg(
                 carPrePickupPose,
-                execImmediately=True
+                execImmediately=False
             )
             # OPEN THE GRIPPER
             self.conductor.get_logger().info('opening gripper')
@@ -114,64 +114,69 @@ class Railer:
             # MOVE TO GRAB THE CAR
             await self.interface.Planner.planPathToPoseMsg(
                 carPickupPose,
-                execImmediately=True
+                execImmediately=False
             )
             # GRAB THE CAR
             await self.railer_gripperop(width=carinfo['width'])
 
             await self.interface.Planner.planPathToPoseMsg(
                 carPrePickupPose,
-                execImmediately=True
+                execImmediately=False
             )
 
             # sleep(1)
             # await self.interface.Planner.planPathToPoseMsg( # TODO Should be cartesian path maybe?
             #     carPickupPose,
-            #     execImmediately=True
+            #     execImmediately=False
             # )
             # await self.railer_gripperop(width=.06)
 
             # await self.interface.Planner.planPathToPoseMsg(
             #     carPrePickupPose,
-            #     execImmediately=True
+            #     execImmediately=False
             # )
 
             # Third: get the target spot of the car
             trackfraction = len(cars) + 1 # TODO : FIX THIS
-            trackoffsetlen = trackLen * trackfraction
+            self.conductor.get_logger().info(f'track fraction is {trackfraction}')
+            trackoffsetlen = trackLen * 0.1 # * trackfraction, just testing
+            self.conductor.get_logger().info(f'len is {trackoffsetlen}')
             try:
                 t = self.conductor.tf_buffer.lookup_transform(
                     'base',
                     'track',
                     rclpy.time.Time()
                 )
+                self.conductor.get_logger().info(f"t is {t}")
             except Exception as e:
                 self.conductor.get_logger().info(f'Could not transform base to track: {e}')
             
             trackOffsetPoseST = PoseStamped()
             trackOffsetPoseST.header.frame_id = 'track'
-            trackOffsetPoseST.header.stamp = self.conductor.get_clock().now().to_msg()
+            trackOffsetPoseST.header.stamp = rclpy.time.Time().to_msg()
             trackOffsetPoseST.pose.position.x = trackoffsetlen
             trackOffsetPoseST.pose.position.z = carinfo['placeHeight'] # TODO Add track height
             trackOffsetPoseST.pose.orientation = Quaternion(
                 x=1.0, y=0.0, z=0.0, w=0.0
             )
+            self.conductor.get_logger().info(f'track offsetPoseST y is {trackOffsetPoseST.pose.position.y}')
             self.conductor.get_logger().info("Moving to track pose")
-            baseFrameTrackPoseST: PoseStamped = (
-                self.conductor.tf_buffer.transform(trackOffsetPoseST, 'base')
-            ) # Might move this
+            self.conductor.get_logger().info(f'transform is {trackOffsetPoseST}')
+            baseFrameTrackPoseST: PoseStamped = self.conductor.tf_buffer.transform(trackOffsetPoseST,
+                                                                                   'base',
+                                                                                   timeout=rclpy.duration.Duration(seconds=0))
             baseFrameTrackPosePreDropoff = deepcopy(baseFrameTrackPoseST)
             baseFrameTrackPosePreDropoff.pose.position.z += 0.2
 
             # MOVE TO JUST ABOVE THE TRACK
             self.conductor.get_logger().info(
-                f'planning path to pos {baseFrameTrackPosePreDropoff.position.x}, {baseFrameTrackPosePreDropoff.position.y}, {baseFrameTrackPosePreDropoff.position.z}')
+                f'planning path to pos {baseFrameTrackPosePreDropoff.pose.position.x}, {baseFrameTrackPosePreDropoff.pose.position.y}, {baseFrameTrackPosePreDropoff.pose.position.z}')
             await self.interface.Planner.planPathToPoseMsg(
                 baseFrameTrackPosePreDropoff,
-                execImmediately=True
+                execImmediately=False
             )
             # MOVE TO PLACE THE CAR
-            await self.interface.Planner.planCartesianPath([baseFrameTrackPoseST.pose], execImmediately=True)
+            await self.interface.Planner.planPathToPoseMsg(baseFrameTrackPoseST.pose, execImmediately=False)
 
             await self.railer_gripperop(width = 0.06)
             # self.interface.scene.Detach(car['frame'])
@@ -187,7 +192,7 @@ class Railer:
             # Move to the pose in the base frame
             self.conductor.get_logger().info('Moving to front bogie pose in base frame')
             # MOVE TO BOGIE LOCATION
-            await self.interface.Planner.planCartesianPath([OffsetBogiePoseST.pose], execImmediately=True)
+            await self.interface.Planner.planCartesianPath([OffsetBogiePoseST.pose], execImmediately=False)
 
             # CLOSE GRIPPER
             await self.railer_gripperop(width=0.028) # bogie width
@@ -197,10 +202,10 @@ class Railer:
             baseOffsetBogiePoseSTLift.pose.position.z += 0.003 # 3 mm, slightly above the rails
 
             # LIFT CAR OFF THE TRACK
-            await self.interface.Planner.planCartesianPath([baseOffsetBogiePoseSTLift.pose], execImmediately=True)
+            await self.interface.Planner.planCartesianPath([baseOffsetBogiePoseSTLift.pose], execImmediately=False)
 
             # PLACE CAR BACK DOWN
-            await self.interface.Planner.planCartesianPath([OffsetBogiePoseST.pose], execImmediately=True)
+            await self.interface.Planner.planCartesianPath([OffsetBogiePoseST.pose], execImmediately=False)
             
             # OPEN THE GRIPPER
             await self.railer_gripperop(width=0.06)
@@ -215,7 +220,7 @@ class Railer:
 
             # MOVE TO THE BACK BOGIE
             self.conductor.get_logger().info('Moving to back bogie pose in base frame')
-            await self.interface.Planner.planCartesianPath([OffsetBogiePoseSTBack.pose], execImmediately=True)
+            await self.interface.Planner.planCartesianPath([OffsetBogiePoseSTBack.pose], execImmediately=False)
 
             # CLOSE THE GRIPPER
             await self.railer_gripperop(width=0.028)
@@ -223,10 +228,10 @@ class Railer:
             # LIFT CAR OFF THE TRACK
             OffsetBogiePoseSTBackLift = deepcopy(OffsetBogiePoseSTBack)
             OffsetBogiePoseSTBackLift.pose.position.z + 0.003
-            await self.interface.Planner.planCartesianPath([OffsetBogiePoseSTBackLift.pose], execImmediately=True)
+            await self.interface.Planner.planCartesianPath([OffsetBogiePoseSTBackLift.pose], execImmediately=False)
 
             # PLACE THE CAR BACK DOWN
-            await self.interface.Planner.planCartesianPath([OffsetBogiePoseSTBack.pose], execImmediately=True)
+            await self.interface.Planner.planCartesianPath([OffsetBogiePoseSTBack.pose], execImmediately=False)
 
     async def operate_bogie(self, poseST: PoseStamped, car, front = True):
         '''Grab the bogie in the positive x direction of the car.
@@ -243,9 +248,7 @@ class Railer:
         poseST.pose.position.x = fx
         poseST.pose.position.y = fy
         poseST.pose.position.z = fz
-        BaseFramePose: PoseStamped = (
-                self.conductor.tf_buffer.transform(poseST, 'base')
-            ) # Might move this
+        BaseFramePose: PoseStamped = self.conductor.tf_buffer.transform(poseST, 'base')
         return BaseFramePose
 
     def genCarInfo(
