@@ -13,15 +13,15 @@ class CalibrationPublisher(Node):
 
         # Transform parameters (from your static_transform_publisher arguments)
         self.translation = {
-            'x': 0.06132081236833961,
-            'y': 0.0015440741788427944,
-            'z': -0.05168100301418838
+            'x': 0.04758583928418859,
+            'y': 0.02189696439737926,
+            'z': -0.05217979784811605
         }
         self.rotation = {
-            'x': -0.012635254537693045,
-            'y': -0.7011918990817352,
-            'z': 0.003944272479216695,
-            'w': 0.7128497132772991
+            'x': 0.003745565602510937,
+            'y': -0.7023881909923577,
+            'z': -0.0041234190722377025,
+            'w':  0.7117722931583915
         }
         self.parent_frame = 'fer_hand_tcp'
         self.child_frame = 'camera_link'
