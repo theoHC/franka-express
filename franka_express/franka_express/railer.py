@@ -151,6 +151,8 @@ class Railer:
             timeout=rclpy.duration.Duration(seconds=0)
         )
 
+        base_pose_st.pose.position.x -= .014
+
         # Move to position above track first
         pre_dropoff = deepcopy(base_pose_st)
         pre_dropoff.pose.position.z += 0.2

@@ -170,12 +170,14 @@ class Mapper:
 
         self.objpointsbuffer = {}
 
+        self.node.get_logger().info(f'Beginning scan spin')
+
         #Spin till we have 50 candidates for at least one class
         while self.getLenOfOPB() < 50:
             spin_once(self.node, timeout_sec=2)
 
         outDict = {}
-        self.node.get_logger().info(f'output dict is {self.objpointsbuffer}')
+        self.node.get_logger().info(f'Initial scene scan')
 
         toRemove = []
 
@@ -233,7 +235,7 @@ class Mapper:
                                                                             timeout=rclpy.duration.Duration(seconds=0))
             
             BaseFrameTrackPose.pose.position.z = .4
-            BaseFrameTrackPose.pose.position.x -= .05
+            BaseFrameTrackPose.pose.position.x -= .075
             BaseFrameTrackPose.pose.orientation = Quaternion(x=1.0, y=0.0, z=0.0, w=0.0)
 
             await self.node.interface.Planner.planPathToPoseMsg(BaseFrameTrackPose, execImmediately=True)
@@ -351,7 +353,7 @@ class Mapper:
         A = np.zeros((4, 4))
 
         for carloc in carlocs:
-            self.node.get_logger().info(f'quats are {carloc[3]} {carloc[4]}, {carloc[5]}, {carloc[6]}')
+            # self.node.get_logger().info(f'quats are {carloc[3]} {carloc[4]}, {carloc[5]}, {carloc[6]}')
             posarr.append([carloc[0], carloc[1], carloc[2]])
 
             q = np.array([carloc[3], carloc[4], carloc[5], carloc[6]])
@@ -671,6 +673,8 @@ class Mapper:
             if w > h :
                 rotation -= 90.
                 pass
+
+            self.node.get_logger().info(f'rotation: {rotation}')
 
             quat = R.from_euler('zxy', [rotation, 180, 0], degrees=True).as_quat()
             center_quat_list.append((X_middle, Y_middle, quat))
