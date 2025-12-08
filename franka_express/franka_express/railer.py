@@ -37,8 +37,8 @@ class Railer:
         self.interface = interface
 
         self.carMeasurements = {
-            1: self.genCarInfo(.030, .049, .03, .0182, 0.048, True, 0.011, 0.03),  # 40 ft reefer
-            2: self.genCarInfo(.0305, .044/2, .01, .0191, 0.055, True, 0.011, 0.03),  # nyc caboose
+            1: self.genCarInfo(.030, .049, .03, .0182, 0.048, True, 0.011, 0.03, 0.007),  # 40 ft reefer
+            2: self.genCarInfo(.0305, .044/2, .01, .0191, 0.055, True, 0.011, 0.03, .005),  # nyc caboose
         }
 
     async def rail(self, cars, trackFrame: str, trackLen: float):
@@ -50,10 +50,10 @@ class Railer:
             trackFrame: name of track frame
             trackLen: length of track in meters
         """
-        i = 1
+        i = 0
 
         for car_id, approx_location in cars.items():
-            track_fraction = i / (len(cars) + 2)
+            track_fraction = i + 1 / (len(cars) + 2)
 
             car_info = self.carMeasurements[car_id]
 
@@ -71,7 +71,7 @@ class Railer:
             # Seat the bogies on the rails
             await self.seat_bogies(track_pose_st, car_id)
 
-            i += 1
+            i += 2
 
     # -------------------------------------------------------------------------
     # Scanning 
@@ -235,9 +235,9 @@ class Railer:
 
         # Calculate X offset based on front or back
         if front:
-            x_offset = (car_info['length'] - car_info['bogieLength'] / 2) + .005
+            x_offset = (car_info['length'] - car_info['bogieLength'] / 2) + car_info['bias']
         else:
-            x_offset = -(car_info['length'] + car_info['bogieLength'] / 2) + .005
+            x_offset = -(car_info['length'] + car_info['bogieLength'] / 2) + car_info['bias']
 
         bogie_pose.pose.position.x += x_offset
         bogie_pose.pose.position.z -= (car_info['carHeight'] + car_info['bogieHeight'])
@@ -377,7 +377,8 @@ class Railer:
         carHeight: float,
         hasBogies: bool,
         bogieHeight: float,
-        bogieLength: float
+        bogieLength: float,
+        bias: float
     ) -> dict:
         """Generate a dict of car info."""
         return {
@@ -388,5 +389,6 @@ class Railer:
             'carHeight': carHeight,
             'hasBogies': hasBogies,
             'bogieHeight': bogieHeight,
-            'bogieLength': bogieLength
+            'bogieLength': bogieLength,
+            'bias': bias
         }
