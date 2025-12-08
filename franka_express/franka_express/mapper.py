@@ -244,7 +244,7 @@ class Mapper:
                 rclpy.spin_once(self.node, timeout_sec=2)
 
         newSpacePose = PoseStamped()
-        newSpacePose.pose.position.x = x_offset
+        newSpacePose.pose.position.x = x_offsetF
         newSpacePose.pose.position.y = y_offset
         newSpacePose.pose.orientation = Quaternion(x=0.0, y=0.0, z=0.707, w=0.707)
         newSpacePose.header.stamp = rclpy.time.Time().to_msg()
@@ -582,6 +582,7 @@ class Mapper:
         car_point_frame = TransformStamped()
         car_point_frame.header.stamp = self.node.get_clock().now().to_msg()
         car_point_frame.header.frame_id = 'fer_link0'
+        # Need to add an if statement to set the frame id to switch/box if its not a car
         car_point_frame.child_frame_id = f'car_frame_{cartype}'
         car_point_frame.transform.translation.x = car_pose_base.position.x
         car_point_frame.transform.translation.y = car_pose_base.position.y
