@@ -105,8 +105,8 @@ class Mapper:
         # Move to the approx pose of the box, hardcoded.
         self.state = State.Scan
         box_approx_pose = Pose()
-        box_approx_pose.position.x = 0.1
-        box_approx_pose.position.y = -0.35
+        box_approx_pose.position.x = 0.12
+        box_approx_pose.position.y = .35
         box_approx_pose.position.z = 0.487 # Same as ready
         box_approx_pose.orientation.x = 1.0
         box_approx_pose.orientation.y = 0.0
