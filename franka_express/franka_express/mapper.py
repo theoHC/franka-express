@@ -161,8 +161,11 @@ class Mapper:
                 # self.tf_broadcaster.sendTransform(tf)
         return track_frame, tracklen
     
-    async def Yolo_Scan_Scene(self, newTrackflow = True, caronly=False):
-
+    async def Yolo_Scan_Scene(self, newTrackflow = True):
+        await self.interface.Planner.planPathToConfig(
+            end=self.interface.Planner.readyConfig,
+            execImmediately=True
+        )
         self.state = State.Scan
 
         self.objpointsbuffer = {}
