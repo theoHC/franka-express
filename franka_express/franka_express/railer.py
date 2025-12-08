@@ -249,8 +249,8 @@ class Railer:
         planning_board_height = 0.0193
         switch_offset_negy = 0.038 # y distance to lower part of box
         switch_offset_posy = 0.051 # y distance to upper part of box
-        switch_lower_height = 0.04 + planning_board_height
-        switch_upper_height = 0.05 + planning_board_height
+        switch_lower_height = 0.045 + planning_board_height
+        switch_upper_height = 0.055 + planning_board_height
 
         waypoints = []
 
