@@ -105,9 +105,9 @@ class Mapper:
         # Move to the approx pose of the box, hardcoded.
         self.state = State.Scan
         box_approx_pose = Pose()
-        box_approx_pose.position.x = 0.18
-        box_approx_pose.position.y = .42
-        box_approx_pose.position.z = 0.487 # Same as ready
+        box_approx_pose.position.x = 0.12
+        box_approx_pose.position.y = .35
+        box_approx_pose.position.z = 0.4 # Same as ready
         box_approx_pose.orientation.x = 1.0
         box_approx_pose.orientation.y = 0.0
         box_approx_pose.orientation.z = 0.0
@@ -156,7 +156,7 @@ class Mapper:
         # Move to car staging area pose
         car_staging_pose = Pose()
         car_staging_pose.position.x = 0.0
-        car_staging_pose.position.y = -0.4 # this is a guess
+        car_staging_pose.position.y = 0.4 # this is a guess
         car_staging_pose.position.z = 0.44 # Same height as ready
         car_staging_pose.orientation = Quaternion(x=1.0, y=0.0, z=0.0, w=0.0)
         await self.interface.Planner.planPathToPoseMsg(
@@ -576,6 +576,8 @@ class Mapper:
 
         # Fit y = m*x + b
         m, b = np.polyfit(x, y, 1)
+
+        self.node.get_logger().warn(f'm: {m} b: {b}')
 
         # angle from horizontal
         theta_h = np.arctan(m) - np.pi/2

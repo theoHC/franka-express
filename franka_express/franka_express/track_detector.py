@@ -31,6 +31,7 @@ class TrackDetector:
         final_rails = self.filter_contours_by_area(filtered_rails)
         rail_binary = self.create_rail_binary_mask(final_rails, skel_dist)
         rail_centerline, dilated = self.get_rail_centerline(rail_binary)
+        curves = self.get_centerline_xy(rail_centerline)
 
         if debug:
             debug_info = {
@@ -41,22 +42,26 @@ class TrackDetector:
                 "rail_binary": rail_binary,
                 "rail_centerline": rail_centerline,
             }
-            return rail_centerline, debug_info
+            return curves, debug_info
 
-        return rail_centerline
-
+        return curves
         
     def visualize(self, img):
         flip_img = cv.flip(img, 0)
 
-        centerline, debug_data = self.detect_track(flip_img, debug=True)
+        curves, debug_data = self.detect_track(flip_img, debug=True)
 
         vis_img = flip_img.copy()
 
-        # Draw centerline pixels in red
-        ys, xs = np.where(centerline > 0)
-        for x, y in zip(xs, ys):
-            cv.circle(vis_img, (x, y), 1, (0, 0, 255), -1)
+        # curves is now a single (N, 2) array, not a list
+        if len(curves) > 0:
+            # Draw all points
+            for pt in curves:
+                cv.circle(vis_img, (int(pt[0]), int(pt[1])), 1, (0, 0, 255), -1)
+            
+            # Mark first/last points
+            cv.circle(vis_img, (int(curves[0, 0]), int(curves[0, 1])), 5, (0, 255, 0), -1)   # Start = green
+            cv.circle(vis_img, (int(curves[-1, 0]), int(curves[-1, 1])), 5, (0, 0, 255), -1)  # End = red
 
         combined = np.hstack((flip_img, vis_img))
 
@@ -66,9 +71,19 @@ class TrackDetector:
 
         return combined
 
-
     ###### Core Image Processing  #########
 
+
+    def get_centerline_xy(self, centerline_mask):
+        """
+        Returns (x, y) points along centerline. Fast - unordered.
+        
+        Returns:
+            np.ndarray shape (N, 2) with [x, y] columns.
+        """
+        ys, xs = np.where(centerline_mask > 0)
+        return np.column_stack((xs, ys))
+    
     def skeletonize(self, img: np.ndarray) -> np.ndarray:
         """Morphological skeletonization."""
         skel = np.zeros(img.shape, np.uint8)
@@ -147,14 +162,19 @@ class TrackDetector:
     #### End Citation
 
     def get_rail_centerline(self, rail_binary: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
+        # First dilate
         kernel = cv.getStructuringElement(cv.MORPH_ELLIPSE, (15, 15))
         dilated = cv.dilate(rail_binary, kernel, iterations=2)
-        skel = self.skeletonize(dilated)
-
-        # Remove border artifacts
+        
+        # Close gaps (larger kernel = connects bigger gaps)
+        gap_kernel = cv.getStructuringElement(cv.MORPH_ELLIPSE, (30, 30))
+        closed = cv.morphologyEx(dilated, cv.MORPH_CLOSE, gap_kernel)
+        
+        # Re-skeletonize the closed mask
+        skel = self.skeletonize(closed)
         skel = self.remove_border_pixels(skel, border=20)
 
-        return skel, dilated
+        return skel, closed
 
 
     # --- Geometry & Splines ---
