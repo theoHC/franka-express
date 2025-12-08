@@ -526,6 +526,12 @@ class Mapper:
 
         #Now, find the first and last points on the track
         startpoint = np.array([points[0, 0], m * points[0, 0] + b])
+
+        h, w = depthimg.shape[:2]
+
+        if points[-1, 0] >= w:
+            points[-1, 0] = .9 * w
+
         endpoint = np.array([points[-1, 0], m * points[-1, 0]])
         TrackPose = self.image_to_base_pose(startpoint[0], startpoint[1], depthimg, t_base)
 
