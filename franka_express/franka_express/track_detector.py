@@ -147,10 +147,15 @@ class TrackDetector:
     #### End Citation
 
     def get_rail_centerline(self, rail_binary: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
-        """Dilates the binary rail mask and extracts the centerline."""
         kernel = cv.getStructuringElement(cv.MORPH_ELLIPSE, (15, 15))
         dilated = cv.dilate(rail_binary, kernel, iterations=2)
-        return self.skeletonize(dilated), dilated
+        skel = self.skeletonize(dilated)
+
+        # Remove border artifacts
+        skel = self.remove_border_pixels(skel, border=20)
+
+        return skel, dilated
+
 
     # --- Geometry & Splines ---
 
