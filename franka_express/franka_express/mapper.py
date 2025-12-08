@@ -306,7 +306,7 @@ class Mapper:
                 rclpy.spin_once(self.node, timeout_sec=2)
 
         newSpacePose = PoseStamped()
-        newSpacePose.pose.position.x = x_offset
+        newSpacePose.pose.position.x = x_offsetF
         newSpacePose.pose.position.y = y_offset
         Quaternion(x=0.707, y=0.0, z=-0.707, w=0.0)
         newSpacePose.header.stamp = rclpy.time.Time().to_msg()
@@ -529,7 +529,6 @@ class Mapper:
             return None
         else:
             self.node.get_logger().info(f'depth value: {depth}m')
-        self.node.get_logger().info(f'Instrisics are: {self.fx} and {self.fy}')
         X = (imx - self.cx) * depth/ self.fx
         Y = (imy - self.cy) * depth/ self.fy
 
