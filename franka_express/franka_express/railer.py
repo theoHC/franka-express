@@ -286,14 +286,14 @@ class Railer:
             # Add to a list of waypoints to pass to Cartesian path
             # Will need to be poses
             way_pose = Pose()
-            way_pose.position.x = switch_pose.position.x - 0.025 # 1 cm
+            way_pose.position.x = switch_pose.position.x - 0.005 # 1 cm
             way_pose.position.y = start_y + dy
             way_pose.position.z = start_z + dz
             way_pose.orientation.x = 1.0
             way_pose.orientation.y = 0.0
             way_pose.orientation.z = 0.0
             way_pose.orientation.w = 0.0
-            self.conductor.get_logger().info(f'y is {way_pose.position.y}, z = {way_pose.position.z}, x is {way_pose.position.z}')
+            self.conductor.get_logger().info(f'y is {way_pose.position.y}, z = {way_pose.position.z}, x is {way_pose.position.x}')
             waypoints.append(way_pose)
 
         if not SwitchFWD:
@@ -304,7 +304,7 @@ class Railer:
         self.conductor.get_logger().info('flipping the switch')
         self.conductor.get_logger().info(f'First pose is {waypoints[0]}')
         start_flippingPose = Pose()
-        start_flippingPose.position.x = switch_pose.position.x - 0.025
+        start_flippingPose.position.x = switch_pose.position.x - 0.005
         start_flippingPose.position.y = start_y
         start_flippingPose.position.z = start_z + 0.02 # to avoid the switch when moving down
         start_flippingPose.orientation.x = 1.0
