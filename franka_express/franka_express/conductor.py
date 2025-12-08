@@ -193,8 +193,6 @@ class Conductor(Node):
         # After all the track are railed and coupled
         # Call Throw Switch in railer
         # Going to add a coupler function here
-        boxdict = await self.mapper.scan_box()
-        await self.railer.throw_switch(boxdict=boxdict)
         return response
 
     async def scanscene_callback(self, req, res):
