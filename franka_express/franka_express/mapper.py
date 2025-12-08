@@ -164,19 +164,8 @@ class Mapper:
         return track_frame, tracklen
     
     async def Yolo_Scan_Scene(self, newTrackflow = True):
-        ready_config = JointState()
-        ready_config.name = [
-            'fer_joint1',
-            'fer_joint2',
-            'fer_joint3',
-            'fer_joint4',
-            'fer_joint5',
-            'fer_joint6',
-            'fer_joint7'
-        ]
-        ready_config.position = self.interface.Planner.readyConfig
         await self.interface.Planner.planPathToConfig(
-            end=ready_config,
+            end=self.interface.Planner.readyConfig,
             execImmediately=True
         )
         self.state = State.Scan
