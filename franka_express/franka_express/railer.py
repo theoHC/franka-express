@@ -239,11 +239,11 @@ class Railer:
         Does not return anything
         '''
         # Initialize hardcoded vars
-        planning_board_height = 0.02
+        planning_board_height = 0.0193
         switch_offset_negy = 0.0391 # y distance to lower part of box
         switch_offset_posy = 0.051 # y distance to upper part of box
-        switch_lower_height = 0.0391 + planning_board_height
-        switch_upper_height = 0.0525 + planning_board_height
+        switch_lower_height = 0.04 + planning_board_height
+        switch_upper_height = 0.05 + planning_board_height
 
         waypoints = []
 
@@ -254,7 +254,7 @@ class Railer:
         switch_pose.position.y = switch_array[1]
         self.conductor.get_logger().info(f'Y pos is {switch_array[1]}')
         # TODO Remove 0.2 offset when done with testing
-        switch_pose.position.z = switch_array[2] + 0.1 + self.GRIPPER_OFFSET
+        switch_pose.position.z = switch_array[2] + 0.1 + self.GRIPPER_OFFSET # Adding a hard code
         switch_pose.orientation.x = 1.0
         switch_pose.orientation.y = 0.0
         switch_pose.orientation.z = 0.0
@@ -278,7 +278,7 @@ class Railer:
         y_diff = (switch_pose.position.y + switch_offset_posy) - (switch_pose.position.y - switch_offset_negy)
         # slice each into 10 points
         start_y = switch_pose.position.y - switch_offset_negy
-        start_z = switch_pose.position.z - switch_lower_height
+        start_z = switch_lower_height
         for i in range(1,10):
             dy = y_diff*(i/10)
             dz = z_diff*(i/10)
