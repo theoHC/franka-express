@@ -50,23 +50,18 @@ class TrackDetector:
         flip_img = cv.flip(img, 0)
 
         curves, debug_data = self.detect_track(flip_img, debug=True)
-        # curves is already the list of (N,2) arrays - no need to call get_centerline_xy again
 
         vis_img = flip_img.copy()
 
-        # Draw each curve segment with different color
-        colors = [(0, 0, 255), (0, 255, 0), (255, 0, 0), (255, 255, 0), (255, 0, 255)]
-        
-        for i, curve in enumerate(curves):
-            color = colors[i % len(colors)]
-            # Draw as connected polyline (fast)
-            pts = curve.astype(np.int32).reshape((-1, 1, 2))
-            cv.polylines(vis_img, [pts], False, color, 2)
+        # curves is now a single (N, 2) array, not a list
+        if len(curves) > 0:
+            # Draw all points
+            for pt in curves:
+                cv.circle(vis_img, (int(pt[0]), int(pt[1])), 1, (0, 0, 255), -1)
             
-            # Mark start/end points
-            if len(curve) > 0:
-                cv.circle(vis_img, tuple(curve[0].astype(int)), 5, (0, 255, 0), -1)   # Start = green
-                cv.circle(vis_img, tuple(curve[-1].astype(int)), 5, (0, 0, 255), -1)  # End = red
+            # Mark first/last points
+            cv.circle(vis_img, (int(curves[0, 0]), int(curves[0, 1])), 5, (0, 255, 0), -1)   # Start = green
+            cv.circle(vis_img, (int(curves[-1, 0]), int(curves[-1, 1])), 5, (0, 0, 255), -1)  # End = red
 
         combined = np.hstack((flip_img, vis_img))
 
@@ -76,26 +71,18 @@ class TrackDetector:
 
         return combined
 
-
     ###### Core Image Processing  #########
 
 
     def get_centerline_xy(self, centerline_mask):
         """
-        Returns ordered (x, y) points along centerline. F
+        Returns (x, y) points along centerline. Fast - unordered.
         
         Returns:
-            List of np.ndarray, each shape (N, 2) with [x, y] columns.
+            np.ndarray shape (N, 2) with [x, y] columns.
         """
-        _, labels, num_segments = self.segment_skeleton_at_junctions(centerline_mask)
-        all_curves = []
-
-        for label_id in range(1, num_segments + 1):
-            points = self.order_segment_points(labels, label_id)
-            if points is not None:
-                all_curves.append(points)  # Already (N, 2) with [x, y]
-
-        return all_curves
+        ys, xs = np.where(centerline_mask > 0)
+        return np.column_stack((xs, ys))
     
     def skeletonize(self, img: np.ndarray) -> np.ndarray:
         """Morphological skeletonization."""
@@ -175,14 +162,19 @@ class TrackDetector:
     #### End Citation
 
     def get_rail_centerline(self, rail_binary: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
+        # First dilate
         kernel = cv.getStructuringElement(cv.MORPH_ELLIPSE, (15, 15))
         dilated = cv.dilate(rail_binary, kernel, iterations=2)
-        skel = self.skeletonize(dilated)
-
-        # Remove border artifacts
+        
+        # Close gaps (larger kernel = connects bigger gaps)
+        gap_kernel = cv.getStructuringElement(cv.MORPH_ELLIPSE, (30, 30))
+        closed = cv.morphologyEx(dilated, cv.MORPH_CLOSE, gap_kernel)
+        
+        # Re-skeletonize the closed mask
+        skel = self.skeletonize(closed)
         skel = self.remove_border_pixels(skel, border=20)
 
-        return skel, dilated
+        return skel, closed
 
 
     # --- Geometry & Splines ---
