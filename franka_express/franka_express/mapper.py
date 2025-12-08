@@ -466,12 +466,9 @@ class Mapper:
             
 
     def image_to_base_pose(self, imx, imy, depthimg, t_base):
-
-        # Validate points are within image bounds
-        h, w = depthimg.shape[:2]
-        valid_mask = (points[:, 0] >= 0) & (points[:, 0] < w) & (points[:, 1] >= 0) & (points[:, 1] < h)
-        points = points[valid_mask]
-
+        if imx < 0 or imy < 0 or imx >= depthimg.shape[1] or imy >= depthimg.shape[0]:
+            self.node.get_logger().warn(f'Invalid image coordinates: ({imx}, {imy})')
+            return None
         depth = depthimg[int(imy), int(imx)] / 1000.0
 
         if depth <= 0 or depth > 5.0:
@@ -503,6 +500,11 @@ class Mapper:
         if points.shape[0] < 2:
             return
 
+
+        # Validate points are within image bounds
+        h, w = depthimg.shape[:2]
+        valid_mask = (points[:, 0] >= 0) & (points[:, 0] < w) & (points[:, 1] >= 0) & (points[:, 1] < h)
+        points = points[valid_mask]
         
         if points.shape[0] < 2:
             self.node.get_logger().warn('Not enough valid track points after filtering')
