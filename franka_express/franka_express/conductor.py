@@ -23,11 +23,17 @@ import numpy as np
 
 from franka_express import mapper, railer
 
+from sensor_msgs.msg import Image
+
+from cv_bridge import CvBridge
+
 from sensor_msgs.msg import JointState
 
 from std_srvs.srv import Empty
 from std_msgs.msg import Float64
 from std_srvs.srv import Trigger
+
+from scipy.spatial.transform import Rotation as R
 
 
 class Conductor(Node):
@@ -79,7 +85,38 @@ class Conductor(Node):
 
         self.create_service(Empty, '/test_rail', self.test_rail_callback, callback_group=self.cbgroup)
 
+        self.create_service(Empty, '/test_orientation', self.test_orientation_callback, callback_group=self.cbgroup)
 
+        self.last_image = None
+
+        self.create_subscription(
+            Image,
+            "/camera/color/image_raw",
+            self.image_callback,
+            qos_profile=10,
+        )
+
+
+    def image_callback(self, msg):
+        self.last_image = msg
+
+        # Optional: compute orientation continuously here
+        cv_img = self.bridge.imgmsg_to_cv2(msg, "bgr8")
+        results = self.model(cv_img, conf=self.confidence, verbose=False)
+        quat = self.mapper.QuatFromLongEdge(results)
+        r = R.from_quat(quat)
+        self.current_yaw = r.as_euler('xyz')[2]
+
+    async def test_orientation_callback(self, req, res):
+
+        if self.current_yaw is None:
+            self.get_logger().warn("Orientation not computed yet!")
+            return res
+        
+        self.get_logger().info(f"Returning last computed yaw: {self.current_yaw}")
+        return res
+
+    
     async def bogie_callback(self, req, res):
         """Bogie pose adjustment - hardcoded test."""
         bogie_pose = Pose()
@@ -89,7 +126,6 @@ class Conductor(Node):
         await self.railer.cartesian_move(bogie_pose)
 
         return res
-
 
     async def carheight_callback(self, req, res):
         """Car height adjustment - hardcoded test."""
