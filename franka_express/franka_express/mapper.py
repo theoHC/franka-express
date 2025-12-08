@@ -162,10 +162,18 @@ class Mapper:
         return track_frame, tracklen
     
     async def Yolo_Scan_Scene(self, newTrackflow = True):
-        # await self.interface.Planner.planPathToConfig(
-        #     end=self.interface.Planner.readyConfig,
-        #     execImmediately=True
-        # )
+        Joint = self.interface.Planner.readyConfig
+        self.node.get_logger().info(f'Joint state is {Joint}')
+        # name = Joint.name
+        # joints = Joint.position
+        # positions = [float(x) for x in joints]
+        # self.node.get_logger().info(f'positions are {positions}')
+        # Joint.position = positions
+        # self.node.get_logger().info(f'name is {name} and joints are {joints}')
+        await self.interface.Planner.planPathToConfig(
+            Joint,
+            execImmediately=True
+        )
         self.state = State.Scan
 
         self.objpointsbuffer = {}
