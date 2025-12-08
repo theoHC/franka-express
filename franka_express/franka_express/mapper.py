@@ -116,7 +116,7 @@ class Mapper:
         # Move to car staging area pose
         car_staging_pose = Pose()
         car_staging_pose.position.x = 0.0
-        car_staging_pose.position.y = -0.35 # this is a guess
+        car_staging_pose.position.y = -0.4 # this is a guess
         car_staging_pose.position.z = 0.44 # Same height as ready
         car_staging_pose.orientation = Quaternion(x=1.0, y=0.0, z=0.0, w=0.0)
         await self.interface.Planner.planPathToPoseMsg(
@@ -206,9 +206,9 @@ class Mapper:
 
         LocoPose = self.Yolo_Scan_Car(0)
 
-        BaseFrameTrackPose = await self.goToPointRelToPose(LocoPose, 'loco', .35, -.075, .4)
+        BaseFrameTrackPose = await self.goToPointRelToPose(LocoPose, 'loco', .4, -.04, .4)
 
-        self.trackBaseRot = R.from_quat([BaseFrameTrackPose.pose.orientation.x,
+        self.trackBaseRot = -1 * R.from_quat([BaseFrameTrackPose.pose.orientation.x,
                                 BaseFrameTrackPose.pose.orientation.y,
                                 BaseFrameTrackPose.pose.orientation.z,
                                 BaseFrameTrackPose.pose.orientation.w]
@@ -269,8 +269,16 @@ class Mapper:
         if isFinal:
             numpoints = 20
 
+        outTicker = 0
         while (not (-1 in self.objpointsbuffer)) or len(self.objpointsbuffer[-1]) < numpoints:
+            outTicker += 1
             spin_once(self.node)
+            if outTicker > 100:
+                outTicker = 0
+                if -1 in self.objpointsbuffer:
+                    self.node.get_logger().info(f'Points: {len(self.objpointsbuffer[-1])}')
+                else:
+                    self.node.get_logger().info('NO TRACK POSES')
         
         trackPose = self.carloc_averager(self.objpointsbuffer[-1])
 
@@ -481,6 +489,9 @@ class Mapper:
 
     def track_detector(self, colorimg, depthimg, t_base):
         points = self.trackdetector.detect_track(colorimg)
+
+        self.node.get_logger().info(f'Track points: {points}')
+
         self.trackdetector.visualize(colorimg)
 
         points = np.array(points)
@@ -510,12 +521,13 @@ class Mapper:
         # angle from horizontal
         theta_h = np.arctan(m) - np.pi/2
 
-        quat = R.from_euler('zxy', [theta_h - self.trackBaseRot, 180, 0]).as_quat()
+        theta_h = (theta_h % math.pi)
+
+        quat = R.from_euler('zxy', [theta_h - self.trackBaseRot, math.pi, 0]).as_quat()
 
         #Now, find the first and last points on the track
         startpoint = np.array([points[0, 0], m * points[0, 0] + b])
         endpoint = np.array([points[-1, 0], m * points[-1, 0]])
-        self.node.get_logger().info(f'Track pose stuff ')
         TrackPose = self.image_to_base_pose(startpoint[0], startpoint[1], depthimg, t_base)
 
         endpointpose = self.image_to_base_pose(endpoint[0], endpoint[1], depthimg, t_base)
@@ -540,7 +552,7 @@ class Mapper:
         #Publish the detected position on the tf tree
         track_frame = TransformStamped()
         track_frame.header.stamp = self.node.get_clock().now().to_msg()
-        track_frame.header.frame_id = 'fer_link0'
+        track_frame.header.frame_id = 'base'
         track_frame.child_frame_id = 'track'
         track_frame.transform.translation.x = TrackPose.position.x
         track_frame.transform.translation.y = TrackPose.position.y
