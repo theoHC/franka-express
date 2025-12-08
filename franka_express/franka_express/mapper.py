@@ -160,16 +160,57 @@ class Mapper:
 
                 # self.tf_broadcaster.sendTransform(tf)
         return track_frame, tracklen
+
+    async def scan_car_area(self):
+        '''Moves to the car staging area and get the car xyz and qx,qy,qz,qw.
+        Returns: outDict - dictionary of cars with key as car_id and 
+        value as 7 vector containing xyz and qx,qy,qz,qw
+        '''
+        # SCAN CAR SHOULD NOW MOVE TO THE CAR LOADING AREA, TO THE LEFT OF THE BASE
+        # Move to car staging area pose
+        car_staging_pose = Pose()
+        car_staging_pose.position.x = 0.0
+        car_staging_pose.position.y = 0.156 # this is a guess
+        car_staging_pose.position.z = 0.487 # Same height as ready
+        self.interface.Planner.planPathToPoseMsg(
+            car_staging_pose,
+            execImmediately=True
+        )
+        self.state = State.Scan
+
+        self.objpointsbuffer = {}
+
+        self.node.get_logger().info(f'Beginning scan spin')
+
+        #Spin till we have 50 candidates for at least one class
+        while self.getLenOfOPB() < 50:
+            spin_once(self.node, timeout_sec=2)
+
+        outDict = {}
+        self.node.get_logger().info(f'Car Staging Area Scan')
+
+        toRemove = []
+
+        for key, plist in self.objpointsbuffer.items():
+            self.node.get_logger().info('Looping through dict')
+            #If we have less than 10 of a class, presume them to be incidental false IDs
+            
+            if len(plist) < 10:
+                toRemove.append(key)
+            else:
+                avgp = np.mean(plist, axis=0)
+                outDict[key] = avgp
+
+        for thing in toRemove:
+            self.objpointsbuffer.pop(key, None) # IDK what this does
+
+        self.state = State.Idle
     
     async def Yolo_Scan_Scene(self, newTrackflow = True):
+        '''Scans the locomotive and then the track.
+        Returns: Track Pose and track length'''
         Joint = self.interface.Planner.readyConfig
         self.node.get_logger().info(f'Joint state is {Joint}')
-        # name = Joint.name
-        # joints = Joint.position
-        # positions = [float(x) for x in joints]
-        # self.node.get_logger().info(f'positions are {positions}')
-        # Joint.position = positions
-        # self.node.get_logger().info(f'name is {name} and joints are {joints}')
         await self.interface.Planner.planPathToConfig(
             Joint,
             execImmediately=True
@@ -184,7 +225,7 @@ class Mapper:
         while self.getLenOfOPB() < 50:
             spin_once(self.node, timeout_sec=2)
 
-        outDict = {}
+        outDict = {} # dict of the locomotive
         self.node.get_logger().info(f'Initial scene scan')
 
         toRemove = []
@@ -212,24 +253,30 @@ class Mapper:
             LocoScanPose.position.z = .5
             LocoScanPose.orientation = Quaternion(x=1.0, y=0.0, z=0.0, w=0.0)
 
-            await self.node.interface.Planner.planPathToPoseMsg(LocoScanPose, execImmediately=True)
+            await self.node.interface.Planner.planPathToPoseMsg(
+                LocoScanPose,
+                execImmediately=True
+                )
 
             LocoPose = self.Yolo_Scan_Car(0)
 
             LocoTF = pose_to_transform(LocoPose)
 
-            LocoTFStampped = TransformStamped()
+            LocoTFStamped = TransformStamped()
 
-            LocoTFStampped.transform = LocoTF
-            LocoTFStampped.header.stamp = self.node.get_clock().now().to_msg()
-            LocoTFStampped.child_frame_id = 'loco'
-            LocoTFStampped.header.frame_id = 'base'
+            LocoTFStamped.transform = LocoTF
+            LocoTFStamped.header.stamp = self.node.get_clock().now().to_msg()
+            LocoTFStamped.child_frame_id = 'loco'
+            LocoTFStamped.header.frame_id = 'base'
 
-            self.tf_broadcaster.sendTransform(LocoTFStampped)
+            self.tf_broadcaster.sendTransform(LocoTFStamped)
 
             while True:
                 try:
-                    self.tf_buffer.lookup_transform('loco', 'base', rclpy.time.Time())
+                    self.tf_buffer.lookup_transform(
+                        'loco',
+                        'base',
+                        rclpy.time.Time())
                     break
                 except:
                     rclpy.spin_once(self.node, timeout_sec=2)
@@ -500,6 +547,7 @@ class Mapper:
             self.get_scan_trackpose(m, b, points, depthimg, t_base)
 
     def get_scene_trackpose(self, x, m, b, depthimg, t_base):
+        # MOVE BACK TO READY FOR SCANNING TRACK WITH A Z OFFSET
         avgx = np.mean(x)
 
         centery = m * avgx + b

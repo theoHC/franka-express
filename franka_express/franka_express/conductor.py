@@ -140,8 +140,8 @@ class Conductor(Node):
         """Do all the train stuff."""
         self.get_logger().info("starting to do train stuff")
 
-        car_dict, trackPose, trackLen = await self.mapper.Yolo_Scan_Scene()
-
+        car_dict = await self.mapper.scan_car_area()
+        _, trackPose, trackLen = await self.mapper.Yolo_Scan_Scene()
         self.get_logger().info(f'car dict is {car_dict}')
         await self.railer.rail(car_dict, trackPose, trackLen)
         return response
