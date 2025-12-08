@@ -140,22 +140,6 @@ class Conductor(Node):
         """Do all the train stuff."""
         self.get_logger().info("starting to do train stuff")
 
-        # ready_config = JointState()
-        # ready_config.name = [
-        #     'fer_joint1',
-        #     'fer_joint2',
-        #     'fer_joint3',
-        #     'fer_joint4',
-        #     'fer_joint5',
-        #     'fer_joint6',
-        #     'fer_joint7'
-        # ]
-        # ready_config.position = self.interface.Planner.readyConfig
-        # await self.interface.Planner.planPathToConfig(
-        #     end=ready_config,
-        #     execImmediately=True
-        # )
-
         car_dict, trackPose, trackLen = await self.mapper.Yolo_Scan_Scene()
 
         self.get_logger().info(f'car dict is {car_dict}')
