@@ -163,6 +163,46 @@ class Mapper:
                 # self.tf_broadcaster.sendTransform(tf)
         return track_frame, tracklen
 
+    async def scan_box(self):
+        '''Functions similarly to scan_car_area,
+        moves to the pose it should be at and scans until it grabs 50 poses and averages them.
+        Returns: dict of 1 with box id and xyz + quaternon'''
+        # Move to the approx pose of the box, hardcoded.
+        self.state = State.Scan
+        box_approx_pose = Pose()
+        box_approx_pose.position.x = 0.1
+        box_approx_pose.position.y = -0.35
+        box_approx_pose.position.z = 0.487 # Same as ready
+        box_approx_pose.orientation.x = 1.0
+        box_approx_pose.orientation.y = 0.0
+        box_approx_pose.orientation.z = 0.0
+        box_approx_pose.orientation.w = 0.0
+        await self.interface.Planner.planPathToPoseMsg(
+            box_approx_pose,
+            execImmediately=True
+        )
+        
+        self.objpointsbuffer = {} # Reinitialize since this is the final step
+        self.node.get_logger().info(f'Beginning box scan')
+        while self.getLenOfOPB() < 50:
+            spin_once(self.node, timeout_sec=2)
+        outDict = {}
+        toRemove = []
+        for key, plist in self.objpointsbuffer.items():
+            self.node.get_logger().info('Looping through dict')
+            #If we have less than 10 of a class, presume them to be incidental false IDs
+            
+            if len(plist) < 10:
+                toRemove.append(key)
+            else:
+                avgp = np.mean(plist, axis=0)
+                outDict[key] = avgp
+        for thing in toRemove:
+            self.objpointsbuffer.pop(key, None)
+        self.node.get_logger().info('setting to Idle now')
+        self.state = State.Idle
+        return outDict
+
     async def scan_car_area(self):
         '''Moves to the car staging area and get the car xyz and qx,qy,qz,qw.
         Returns: outDict - dictionary of cars with key as car_id and 
@@ -204,7 +244,7 @@ class Mapper:
                 outDict[key] = avgp
 
         for thing in toRemove:
-            self.objpointsbuffer.pop(key, None) # IDK what this does
+            self.objpointsbuffer.pop(key, None)
 
         self.state = State.Idle
     
@@ -630,6 +670,7 @@ class Mapper:
         car_point_frame = TransformStamped()
         car_point_frame.header.stamp = self.node.get_clock().now().to_msg()
         car_point_frame.header.frame_id = 'fer_link0'
+        # Need to add an if statement to set the frame id to switch/box if its not a car
         car_point_frame.child_frame_id = f'car_frame_{cartype}'
         car_point_frame.transform.translation.x = car_pose_base.position.x
         car_point_frame.transform.translation.y = car_pose_base.position.y

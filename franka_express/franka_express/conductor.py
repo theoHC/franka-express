@@ -87,6 +87,10 @@ class Conductor(Node):
 
         self.create_service(Empty, '/test_orientation', self.test_orientation_callback, callback_group=self.cbgroup)
 
+        self.create_service(Empty,
+                            '/test_switch',
+                            self.test_switch,
+                            callback_group=self.cbgroup)
         self.last_image = None
 
         self.create_subscription(
@@ -180,6 +184,10 @@ class Conductor(Node):
         _, trackPose, trackLen = await self.mapper.Yolo_Scan_Scene()
         self.get_logger().info(f'car dict is {car_dict}')
         await self.railer.rail(car_dict, trackPose, trackLen)
+        # After all the track are railed and coupled
+        # Call Throw Switch in railer
+        boxdict = await self.mapper.scan_box()
+        await self.railer.throw_switch(boxdict=boxdict)
         return response
 
     async def scanscene_callback(self, req, res):
@@ -206,6 +214,13 @@ class Conductor(Node):
 
     async def carpinchtest_callback(self, width: Float64):
         await self.railer.railer_gripperop(width.data)
+    
+    async def test_switch(self, req, res):
+        '''Test throwing the switch.'''
+        boxdict = await self.mapper.scan_box()
+        self.get_logger().info(f'Box dict is {boxdict}')
+        await self.railer.throw_switch(boxdict=boxdict, SwitchFWD=False)
+        return res
 
     def genCarApproxTag(
         self,

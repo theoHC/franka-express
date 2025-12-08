@@ -224,6 +224,82 @@ class Railer:
         # Transform to base frame
         return self.conductor.tf_buffer.transform(bogie_pose, 'base')
 
+    async def throw_switch(self, boxdict, SwitchFWD=True):
+        '''Takes in the pose of the bounding box.
+        Moves the bot to the initial position of the box with a dictionary retrieved from mapper
+        Moves to a pose with an offset from the switch such that moving in a single direction will hit the switch
+        Does not return anything
+        '''
+        # Initialize hardcoded vars
+        planning_board_height = 0.02 # TODO Verify this
+        switch_offset_negy = 0.0391 # y distance to lower part of box
+        switch_offset_posy = 0.051 # y distance to upper part of box
+        switch_lower_height = 0.0391 + planning_board_height
+        switch_upper_height = 0.0525 + planning_board_height
+
+        waypoints = []
+
+        # For testing going to just have it move to just over the switch
+        switch_pose = Pose()
+        switch_array = boxdict[3] # Grabs the 7 vector value, 3 is the ID of the switch
+        switch_pose.position.x = switch_array[0]
+        switch_pose.position.y = switch_array[1]
+        self.conductor.get_logger().info(f'Y pos is {switch_array[1]}')
+        # TODO Remove 0.2 offset when done with testing
+        switch_pose.position.z = switch_array[2] + 0.05 + self.GRIPPER_OFFSET
+        switch_pose.orientation.x = 1.0
+        switch_pose.orientation.y = 0.0
+        switch_pose.orientation.z = 0.0
+        switch_pose.orientation.w = 0.0
+        # Keep the bot oriented with end effector down for now
+        # TODO Might need to rotate 90 about the z so we can push with the end effectors
+        # Otherwise it could pass through the gap
+        # switch_pose.orientation.x = switch_array[3] # This likely needs to be changed
+        # switch_pose.orientation.y = switch_array[4] # 
+        # switch_pose.orientation.z = switch_array[5]
+        # switch_pose.orientation.w = switch_array[6]
+        await self.interface.Planner.planPathToPoseMsg(
+            switch_pose, # In base frame, I confirmed
+            execImmediately=True
+        )
+        # Now we plan cartesian path to just below the switch if its in FWD
+        # going to keep the z offset for testing
+        # Create a list of 10 posiitons between the top and bottom of the switch
+        z_diff = switch_upper_height - switch_lower_height # Add an offset for the planning board
+        # The direction will be in the y, can ensure that with placement
+        y_diff = (switch_pose.position.y + switch_offset_posy) - (switch_pose.position.y - switch_offset_negy)
+        # slice each into 10 points
+        start_y = switch_pose.position.y - switch_offset_negy
+        start_z = switch_pose.position.z - switch_lower_height
+        for i in range(1,10):
+            dy = y_diff*(i/10)
+            dz = z_diff*(i/10)
+            self.conductor.get_logger().info(f'dy is {dy}, dz = {dz}')
+            # x is the same
+            # Add to a list of waypoints to pass to Cartesian path
+            # Will need to be poses
+            way_pose = Pose()
+            way_pose.position.x = switch_pose.position.x
+            way_pose.position.y = start_y + dy
+            way_pose.position.z = start_z + dz
+            way_pose.orientation.x = 1.0
+            way_pose.orientation.y = 0.0
+            way_pose.orientation.z = 0.0
+            way_pose.orientation.w = 0.0
+            waypoints.append(way_pose)
+
+        if not SwitchFWD:
+            waypoints_rev = []
+            for pose in reversed(waypoints):
+                waypoints_rev.append(pose)
+            waypoints = waypoints_rev
+        self.conductor.get_logger().info('flipping the switch')
+        self.conductor.get_logger().info(f'First pose is {waypoints[0]}')
+        await self.interface.Planner.planCartesianPath(
+            waypoints,
+            execImmediately=True
+            )
+
     # -------------------------------------------------------------------------
     # Motion 
 
