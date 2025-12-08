@@ -53,7 +53,7 @@ class Mapper:
         self.train_cars_dict = {} # What will be sent to railer
         self.results_for_averaging = []
         # Declare a ROS parameter for confidence threshold
-        self.node.declare_parameter('confidence', 0.3)  # default 0.3
+        self.node.declare_parameter('confidence', 0.7)  # default 0.7
         self.confidence = self.node.get_parameter('confidence').get_parameter_value().double_value
 
         # Find current folder
@@ -98,7 +98,6 @@ class Mapper:
 
         self.trackBaseRot = 0
 
-
     def set_scene(self):
         '''Delays creating the initial planning scene.'''
         self.scene_file = (
@@ -107,101 +106,6 @@ class Mapper:
         self.node.get_logger().info("Setting planning scene")
         self.interface.scene.LoadScene(scene=self.scene_file)
         self.delay_scene.cancel()
-
-    async def arucomap(self, markerframes):
-        """
-        Find aruco-tagged train cars and track section.
-
-        Track and train information will be pre-measured and assigned based on
-        tag ID.
-
-        Returns
-        -------
-        List of car info dicts:
-        list car dicts
-        String name of track frame
-        Float length of track
-
-        """
-        # Testing
-        # Command robot to move where it can see the entire scene
-        # self.interface.planPathToPose()  # Need location
-        # Aruco marker 6 is the track and 4 is the car
-        car_dict_list = []
-        
-        tracklen = 0.22  # Meters
-
-        for marker in markerframes:  # string in a list of strings
-            track_frame = f'{markerframes[-1]}_frozen'
-            self.node.get_logger().info(f'track frame is {track_frame}')
-            transformFound = False
-            while transformFound is not True:
-                try:
-                    t: TransformStamped = self.tf_buffer.lookup_transform(
-                        'fer_link0',
-                        track_frame,
-                        rclpy.time.Time(),
-                        # timeout=rclpy.duration.Duration(seconds=1)
-                    )
-
-                    self.node.get_logger().info(f'x_pos is {t.transform.translation.x}')
-                    self.node.get_logger().info(f'y_pos is {t.transform.translation.y}')
-                    self.node.get_logger().info(f'z_pos is {t.transform.translation.z}')
-                    self.node.get_logger().info(f'pitch is {t.transform.rotation.x}')
-                    self.node.get_logger().info(f'roll is {t.transform.rotation.y}')
-                    self.node.get_logger().info(f'yaw is {t.transform.rotation.z}')
-                    t.header.frame_id = 'base'
-                    t.header.stamp = self.node.get_clock().now().to_msg()
-                    t.child_frame_id = f'{track_frame}_frozen'
-
-                    # count += 1
-                    self.tf_broadcaster.sendTransform(t)
-                    transformFound = True
-                except (LookupException, ConnectivityException, ExtrapolationException) as e:
-                    self.node.get_logger().warn(f'TF wait: {e}')
-
-                # self.tf_broadcaster.sendTransform(tf)
-        return track_frame, tracklen
-
-    async def scan_box(self):
-        '''Functions similarly to scan_car_area,
-        moves to the pose it should be at and scans until it grabs 50 poses and averages them.
-        Returns: dict of 1 with box id and xyz + quaternon'''
-        # Move to the approx pose of the box, hardcoded.
-        self.state = State.Scan
-        box_approx_pose = Pose()
-        box_approx_pose.position.x = 0.1
-        box_approx_pose.position.y = -0.35
-        box_approx_pose.position.z = 0.487 # Same as ready
-        box_approx_pose.orientation.x = 1.0
-        box_approx_pose.orientation.y = 0.0
-        box_approx_pose.orientation.z = 0.0
-        box_approx_pose.orientation.w = 0.0
-        await self.interface.Planner.planPathToPoseMsg(
-            box_approx_pose,
-            execImmediately=True
-        )
-        
-        self.objpointsbuffer = {} # Reinitialize since this is the final step
-        self.node.get_logger().info(f'Beginning box scan')
-        while self.getLenOfOPB() < 50:
-            spin_once(self.node, timeout_sec=2)
-        outDict = {}
-        toRemove = []
-        for key, plist in self.objpointsbuffer.items():
-            self.node.get_logger().info('Looping through dict')
-            #If we have less than 10 of a class, presume them to be incidental false IDs
-            
-            if len(plist) < 10:
-                toRemove.append(key)
-            else:
-                avgp = np.mean(plist, axis=0)
-                outDict[key] = avgp
-        for thing in toRemove:
-            self.objpointsbuffer.pop(key, None)
-        self.node.get_logger().info('setting to Idle now')
-        self.state = State.Idle
-        return outDict
 
     async def scan_car_area(self):
         '''Moves to the car staging area and get the car xyz and qx,qy,qz,qw.
@@ -212,9 +116,10 @@ class Mapper:
         # Move to car staging area pose
         car_staging_pose = Pose()
         car_staging_pose.position.x = 0.0
-        car_staging_pose.position.y = 0.156 # this is a guess
-        car_staging_pose.position.z = 0.487 # Same height as ready
-        self.interface.Planner.planPathToPoseMsg(
+        car_staging_pose.position.y = -0.35 # this is a guess
+        car_staging_pose.position.z = 0.44 # Same height as ready
+        car_staging_pose.orientation = Quaternion(x=1.0, y=0.0, z=0.0, w=0.0)
+        await self.interface.Planner.planPathToPoseMsg(
             car_staging_pose,
             execImmediately=True
         )
@@ -242,17 +147,19 @@ class Mapper:
             else:
                 avgp = np.mean(plist, axis=0)
                 outDict[key] = avgp
-
-        for thing in toRemove:
-            self.objpointsbuffer.pop(key, None)
+        
+        outDict.pop(0, None) #Remove the loco + controls
+        outDict.pop(3, None)
+        outDict.pop(4, None)
 
         self.state = State.Idle
+
+        return outDict
     
     async def Yolo_Scan_Scene(self, newTrackflow = True):
         '''Scans the locomotive and then the track.
         Returns: Track Pose and track length'''
         Joint = self.interface.Planner.readyConfig
-        self.node.get_logger().info(f'Joint state is {Joint}')
         await self.interface.Planner.planPathToConfig(
             Joint,
             execImmediately=True
@@ -292,7 +199,7 @@ class Mapper:
         LocoScanPose = Pose()
         LocoScanPose.position.x = outDict[0][0] - 0.1
         LocoScanPose.position.y = outDict[0][1]
-        LocoScanPose.position.z = .5
+        LocoScanPose.position.z = .42
         LocoScanPose.orientation = Quaternion(x=1.0, y=0.0, z=0.0, w=0.0)
 
         await self.node.interface.Planner.planPathToPoseMsg(LocoScanPose, execImmediately=True)
@@ -307,23 +214,17 @@ class Mapper:
                                 BaseFrameTrackPose.pose.orientation.w]
                                 ).as_euler('zxy', degrees=False)[0]
 
-        trackPose, trackLen = await self.scanTrack(isFinal=False)
-
-        BaseFrameTrackPose2 = await self.goToPointRelToPose(trackPose, 'track_intermediate', 0.0, -.35, .4)
-
-        self.trackBaseRot = R.from_quat(BaseFrameTrackPose2.pose.orientation.x,
-                        BaseFrameTrackPose.pose.orientation.y,
-                        BaseFrameTrackPose.pose.orientation.z,
-                        BaseFrameTrackPose.pose.orientation.w
-                        ).to_euler('zxy', degrees=False)[0]
-
-        trackPose, trackLen = await self.scanTrack(isFinal=True)
+        trackPose, trackLen, _ = await self.scanTrack(isFinal=True)
 
         outDict.pop(0, None)
+        
+        self.state = State.Idle
 
         return outDict, trackPose, trackLen
     
     async def goToPointRelToPose(self, inpose, framename, x_offset, y_offset, z_height):
+        self.node.get_logger().info('GOTO FIRE!!!!')
+
         newTF = pose_to_transform(inpose)
 
         newTFStamped = TransformStamped()
@@ -345,18 +246,18 @@ class Mapper:
         newSpacePose = PoseStamped()
         newSpacePose.pose.position.x = x_offset
         newSpacePose.pose.position.y = y_offset
-        Quaternion(x=0.707, y=0.0, z=-0.707, w=0.0)
+        newSpacePose.pose.orientation = Quaternion(x=0.0, y=0.0, z=0.707, w=0.707)
         newSpacePose.header.stamp = rclpy.time.Time().to_msg()
         newSpacePose.header.frame_id = framename
-        BaseFrameTrackPose: PoseStamped = self.tf_buffer.transform(newSpacePose,
+        BaseFrameTargetPose: PoseStamped = self.tf_buffer.transform(newSpacePose,
                                                                         'base',
                                                                         timeout=rclpy.duration.Duration(seconds=0))
 
-        BaseFrameTrackPose.pose.position.z = z_height
+        BaseFrameTargetPose.pose.position.z = z_height
 
-        await self.node.interface.Planner.planPathToPoseMsg(BaseFrameTrackPose, execImmediately=True)
+        await self.node.interface.Planner.planPathToPoseMsg(BaseFrameTargetPose, execImmediately=True)
 
-        return BaseFrameTrackPose
+        return BaseFrameTargetPose
 
     async def scanTrack(self, isFinal = True):
         self.state = State.Track
@@ -366,14 +267,12 @@ class Mapper:
         #we care only about the track
         numpoints = 20
         if isFinal:
-            numpoints = 50
+            numpoints = 20
 
         while (not (-1 in self.objpointsbuffer)) or len(self.objpointsbuffer[-1]) < numpoints:
             spin_once(self.node)
         
         trackPose = self.carloc_averager(self.objpointsbuffer[-1])
-
-        self.node.get_logger().info(f'track points: {self.objpointsbuffer[-1]}')
 
         meanpoints = np.mean(np.array(self.objpointsbuffer[-1]), axis=0)
 
@@ -562,10 +461,11 @@ class Mapper:
         depth = depthimg[int(imy), int(imx)] / 1000.0
 
         if depth <= 0 or depth > 5.0:
-            self.node.get_logger().warn(f'Invalid depth value: {depth}m')
+            # self.node.get_logger().warn(f'Invalid depth value: {depth}m')
             return None
         else:
-            self.node.get_logger().info(f'depth value: {depth}m')
+            # self.node.get_logger().info(f'depth value: {depth}m')
+            pass
         self.node.get_logger().info(f'Instrisics are: {self.fx} and {self.fy}')
         X = (imx - self.cx) * depth/ self.fx
         Y = (imy - self.cy) * depth/ self.fy
@@ -610,7 +510,7 @@ class Mapper:
         # angle from horizontal
         theta_h = np.arctan(m) - np.pi/2
 
-        quat = R.from_euler('zxy', [theta_h + self.trackBaseRot, 0, 0]).as_quat()
+        quat = R.from_euler('zxy', [theta_h - self.trackBaseRot, 180, 0]).as_quat()
 
         #Now, find the first and last points on the track
         startpoint = np.array([points[0, 0], m * points[0, 0] + b])
@@ -710,6 +610,7 @@ class Mapper:
         cx = (tr[0] + tl[0] + br[0] + bl[0]) / 4.0
         cy = (tr[1] + tl[1] + br[1] + bl[1]) / 4.0
         return cx,cy
+
     def info_callback(self, info_msg):
         '''
         Docstring for image_callback
@@ -811,7 +712,7 @@ class Mapper:
             self.node.get_logger().info(f'Normalized yaw (degrees 0-180): {math.degrees(yaw):.2f}')
 
             # --- Convert yaw to quaternion ---
-            quat = R.from_euler('zxy', [yaw + math.pi/2, math.pi, 0]).as_quat()
+            quat = R.from_euler('zxy', [yaw + math.pi, math.pi, 0]).as_quat()
 
             centerslist.append([center_x, center_y, quat])
             self.car_collision_list.append(length)
