@@ -223,6 +223,8 @@ class Conductor(Node):
     async def test_switch(self, req, res):
         '''Test throwing the switch.'''
         boxdict = await self.mapper.scan_box()
+        self.mapper.confidence = 0.3
+
         self.get_logger().info(f'Box dict is {boxdict}')
         await self.railer.throw_switch(boxdict=boxdict, SwitchFWD=True)
         return res
