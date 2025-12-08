@@ -137,7 +137,7 @@ class Railer:
         pose_st.header.stamp = rclpy.time.Time().to_msg()
         pose_st.pose.position.x = track_offset
         pose_st.pose.position.z = -1 * car_info['placeHeight']
-        pose_st.pose.orientation = Quaternion(x=0.0, y=0.0, z=0.0, w=1.0)
+        pose_st.pose.orientation = self.DOWN_QUAT
 
         self.conductor.get_logger().info(f'Built track pose with offset {track_offset}')
         return pose_st

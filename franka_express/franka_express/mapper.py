@@ -96,6 +96,8 @@ class Mapper:
 
         self.staticcaster = StaticTransformBroadcaster(self.node, 10)
 
+        self.trackBaseRot = 0
+
 
     def set_scene(self):
         '''Delays creating the initial planning scene.'''
@@ -178,14 +180,14 @@ class Mapper:
 
         self.objpointsbuffer = {}
 
-        self.node.get_logger().info(f'Beginning scan spin')
+        self.node.get_logger().info('Beginning scan spin')
 
-        #Spin till we have 50 candidates for at least one class
-        while self.getLenOfOPB() < 50:
+        #Spin till we have 20 candidates for at least one class
+        while self.getLenOfOPB() < 20:
             spin_once(self.node, timeout_sec=2)
 
         outDict = {}
-        self.node.get_logger().info(f'Initial scene scan')
+        self.node.get_logger().info('Initial scene scan')
 
         toRemove = []
 
@@ -200,99 +202,129 @@ class Mapper:
                 outDict[key] = avgp
 
         for thing in toRemove:
-            self.objpointsbuffer.pop(key, None)
+            self.objpointsbuffer.pop(thing, None)
+
+        #TRACK DETECTION
 
         self.state = State.Idle
+        #compute the track pose from the loco pose
+        LocoScanPose = Pose()
+        LocoScanPose.position.x = outDict[0][0] - 0.1
+        LocoScanPose.position.y = outDict[0][1]
+        LocoScanPose.position.z = .5
+        LocoScanPose.orientation = Quaternion(x=1.0, y=0.0, z=0.0, w=0.0)
 
-        if newTrackflow:
-            #compute the track pose from the loco pose
-            LocoScanPose = Pose()
-            LocoScanPose.position.x = outDict[0][0] - 0.1
-            LocoScanPose.position.y = outDict[0][1]
-            LocoScanPose.position.z = .5
-            LocoScanPose.orientation = Quaternion(x=1.0, y=0.0, z=0.0, w=0.0)
+        await self.node.interface.Planner.planPathToPoseMsg(LocoScanPose, execImmediately=True)
 
-            await self.node.interface.Planner.planPathToPoseMsg(LocoScanPose, execImmediately=True)
+        LocoPose = self.Yolo_Scan_Car(0)
 
-            LocoPose = self.Yolo_Scan_Car(0)
+        BaseFrameTrackPose = await self.goToPointRelToPose(LocoPose, 'loco', .35, -.075, .4)
 
-            LocoTF = pose_to_transform(LocoPose)
+        self.trackBaseRot = R.from_quat([BaseFrameTrackPose.pose.orientation.x,
+                                BaseFrameTrackPose.pose.orientation.y,
+                                BaseFrameTrackPose.pose.orientation.z,
+                                BaseFrameTrackPose.pose.orientation.w]
+                                ).as_euler('zxy', degrees=False)[0]
 
-            LocoTFStampped = TransformStamped()
+        trackPose, trackLen = await self.scanTrack(isFinal=False)
 
-            LocoTFStampped.transform = LocoTF
-            LocoTFStampped.header.stamp = self.node.get_clock().now().to_msg()
-            LocoTFStampped.child_frame_id = 'loco'
-            LocoTFStampped.header.frame_id = 'base'
+        BaseFrameTrackPose2 = await self.goToPointRelToPose(trackPose, 'track_intermediate', 0.0, -.35, .4)
 
-            self.tf_broadcaster.sendTransform(LocoTFStampped)
+        self.trackBaseRot = R.from_quat(BaseFrameTrackPose2.pose.orientation.x,
+                        BaseFrameTrackPose.pose.orientation.y,
+                        BaseFrameTrackPose.pose.orientation.z,
+                        BaseFrameTrackPose.pose.orientation.w
+                        ).to_euler('zxy', degrees=False)[0]
 
-            while True:
-                try:
-                    self.tf_buffer.lookup_transform('loco', 'base', rclpy.time.Time())
-                    break
-                except:
-                    rclpy.spin_once(self.node, timeout_sec=2)
+        trackPose, trackLen = await self.scanTrack(isFinal=True)
 
-            LocoSpacePose = PoseStamped()
-            LocoSpacePose.pose.position.x = .35
-            LocoSpacePose.header.stamp = rclpy.time.Time().to_msg()
-            LocoSpacePose.header.frame_id = 'loco'
-            BaseFrameTrackPose: PoseStamped = self.tf_buffer.transform(LocoSpacePose,
-                                                                            'base',
-                                                                            timeout=rclpy.duration.Duration(seconds=0))
-            
-            BaseFrameTrackPose.pose.position.z = .4
-            BaseFrameTrackPose.pose.position.x -= .075
-            BaseFrameTrackPose.pose.orientation = Quaternion(x=1.0, y=0.0, z=0.0, w=0.0)
+        outDict.pop(0, None)
 
-            await self.node.interface.Planner.planPathToPoseMsg(BaseFrameTrackPose, execImmediately=True)
-
-            trackPose, trackLen = await self.scanTrack()
-
-            outDict.pop(0, None)
-
-            return outDict, trackPose, trackLen
-        else:
-            outDict.pop(0, None)
-
-            return outDict
+        return outDict, trackPose, trackLen
     
-    async def scanTrack(self):
+    async def goToPointRelToPose(self, inpose, framename, x_offset, y_offset, z_height):
+        newTF = pose_to_transform(inpose)
+
+        newTFStamped = TransformStamped()
+
+        newTFStamped.transform = newTF
+        newTFStamped.header.stamp = self.node.get_clock().now().to_msg()
+        newTFStamped.child_frame_id = framename
+        newTFStamped.header.frame_id = 'base'
+
+        self.tf_broadcaster.sendTransform(newTFStamped)
+
+        while True:
+            try:
+                self.tf_buffer.lookup_transform(framename, 'base', rclpy.time.Time())
+                break
+            except:
+                rclpy.spin_once(self.node, timeout_sec=2)
+
+        newSpacePose = PoseStamped()
+        newSpacePose.pose.position.x = x_offset
+        newSpacePose.pose.position.y = y_offset
+        Quaternion(x=0.707, y=0.0, z=-0.707, w=0.0)
+        newSpacePose.header.stamp = rclpy.time.Time().to_msg()
+        newSpacePose.header.frame_id = framename
+        BaseFrameTrackPose: PoseStamped = self.tf_buffer.transform(newSpacePose,
+                                                                        'base',
+                                                                        timeout=rclpy.duration.Duration(seconds=0))
+
+        BaseFrameTrackPose.pose.position.z = z_height
+
+        await self.node.interface.Planner.planPathToPoseMsg(BaseFrameTrackPose, execImmediately=True)
+
+        return BaseFrameTrackPose
+
+    async def scanTrack(self, isFinal = True):
         self.state = State.Track
 
         self.objpointsbuffer = {}
 
         #we care only about the track
-        while (not (-1 in self.objpointsbuffer)) or len(self.objpointsbuffer[-1]) < 50:
+        numpoints = 20
+        if isFinal:
+            numpoints = 50
+
+        while (not (-1 in self.objpointsbuffer)) or len(self.objpointsbuffer[-1]) < numpoints:
             spin_once(self.node)
         
         trackPose = self.carloc_averager(self.objpointsbuffer[-1])
 
         self.node.get_logger().info(f'track points: {self.objpointsbuffer[-1]}')
 
-        trackLen = np.mean(np.array(self.objpointsbuffer[-1]), axis=0)[-1]
+        meanpoints = np.mean(np.array(self.objpointsbuffer[-1]), axis=0)
+
+        trackLen = meanpoints[-1]
+
+        trackRot = meanpoints[-2]
 
         self.node.get_logger().info(f'track len: {trackLen}')
 
-        trackFrame = TransformStamped()
+        if isFinal:
+            trackFrame = TransformStamped()
 
-        trackFrame.header.frame_id = 'base'
-        trackFrame.child_frame_id = 'track'
-        trackFrame.transform.translation.x = trackPose.position.x
-        trackFrame.transform.translation.y = trackPose.position.y
-        trackFrame.transform.translation.z = trackPose.position.z
+            trackFrame.header.frame_id = 'base'
+            trackFrame.child_frame_id = 'track'
+            trackFrame.transform.translation.x = trackPose.position.x
+            trackFrame.transform.translation.y = trackPose.position.y
+            trackFrame.transform.translation.z = trackPose.position.z
 
-        trackFrame.transform.rotation.x = trackPose.orientation.x
-        trackFrame.transform.rotation.y = trackPose.orientation.y
-        trackFrame.transform.rotation.z = trackPose.orientation.z
-        trackFrame.transform.rotation.w = trackPose.orientation.w
+            trackFrame.transform.rotation.x = trackPose.orientation.x
+            trackFrame.transform.rotation.y = trackPose.orientation.y
+            trackFrame.transform.rotation.z = trackPose.orientation.z
+            trackFrame.transform.rotation.w = trackPose.orientation.w
 
-        self.staticcaster.sendTransform(trackFrame)
+            self.staticcaster.sendTransform(trackFrame)
 
         self.state = State.Idle
         self.node.get_logger().info(f'track length is {trackLen}')
-        return 'track', trackLen
+
+        if isFinal:
+            return 'track', trackLen, trackRot
+        else:
+            return trackPose, trackLen, trackRot
 
     def Yolo_Scan_Car(self, car):
         '''
@@ -494,42 +526,10 @@ class Mapper:
         # Fit y = m*x + b
         m, b = np.polyfit(x, y, 1)
 
-        if self.state == State.Scan:
-            self.get_scene_trackpose(x, m, b, depthimg, t_base)
-        else:
-            self.get_scan_trackpose(m, b, points, depthimg, t_base)
-
-    def get_scene_trackpose(self, x, m, b, depthimg, t_base):
-        avgx = np.mean(x)
-
-        centery = m * avgx + b
-
-        TrackPose = self.image_to_base_pose(avgx, centery, depthimg, t_base)
-
-        if TrackPose is None:
-            self.node.get_logger().warn('Invalid track pose computed')
-            return
-
-        track_pose_list = np.array([[TrackPose.position.x,
-                            TrackPose.position.y,
-                            TrackPose.position.z,
-                            TrackPose.orientation.x,
-                            TrackPose.orientation.y,
-                            TrackPose.orientation.z,
-                            TrackPose.orientation.w
-                            ]])
-
-        if self.dobuffer:
-            if -1 in self.objpointsbuffer:
-                self.objpointsbuffer[-1] = np.vstack((self.objpointsbuffer[-1], track_pose_list))
-            else:
-                self.objpointsbuffer[-1] = track_pose_list
-
-    def get_scan_trackpose(self, m, b, points, depthimg, t_base):
         # angle from horizontal
         theta_h = np.arctan(m) - np.pi/2
 
-        quat = R.from_euler('zxy', [theta_h, math.pi, 0]).as_quat()
+        quat = R.from_euler('zxy', [theta_h + self.trackBaseRot, 0, 0]).as_quat()
 
         #Now, find the first and last points on the track
         startpoint = np.array([points[0, 0], m * points[0, 0] + b])
@@ -552,6 +552,7 @@ class Mapper:
                             quat[1],
                             quat[2],
                             quat[3],
+                            theta_h,
                             TrackLen
                             ]])
 
@@ -597,13 +598,6 @@ class Mapper:
         car_point_frame.transform.rotation.z = quat[2]
         car_point_frame.transform.rotation.w = quat[3]
         self.tf_broadcaster.sendTransform(car_point_frame)
-
-        # Original quaternion
-        orig = R.from_quat([quat[0],
-                            quat[1],
-                            quat[2],
-                            quat[3]
-                            ])
 
         # self.node.get_logger().info(f'Buffered rot: {R.to_euler(orig)[2]}')
 
