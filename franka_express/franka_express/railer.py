@@ -28,7 +28,7 @@ class Railer:
     TRACK_PLACE_QUAT = Quaternion(x=0.70710678, y=0.70710678, z=0.0, w=0.0)
     BOGIE_WIDTH = 0.028
     GRIPPER_OFFSET = 0.0345
-    CAR_PICKUP_HEIGHT = .042 + GRIPPER_OFFSET
+    CAR_PICKUP_HEIGHT = .0465 + GRIPPER_OFFSET
     TRACK_HEIGHT = .0113
 
     def __init__(self, conductor: Node, interface):
@@ -37,7 +37,7 @@ class Railer:
         self.interface = interface
 
         self.carMeasurements = {
-            1: self.genCarInfo(.0315, .045, .03, .0182, 0.048, True, 0.011, 0.03),  # 40 ft reefer
+            1: self.genCarInfo(.031, .045, .03, .0182, 0.048, True, 0.011, 0.03),  # 40 ft reefer
             2: self.genCarInfo(.033, .0504, .01, .0191, 0.055, True, 0.011, 0.03),  # nyc caboose
         }
 
@@ -81,7 +81,7 @@ class Railer:
         scan_pose = Pose()
         scan_pose.orientation = self.DOWN_QUAT
         scan_pose.position = Point(
-            x=approx_location[0],
+            x=approx_location[0] - .05,
             y=approx_location[1],
             z=scan_height
         )
@@ -119,13 +119,13 @@ class Railer:
         pickup_pose.position.z = self.CAR_PICKUP_HEIGHT
 
         self.conductor.get_logger().info(f'Lowering to pickup height: {pickup_pose.position.z}')
-        await self.move_to_pose(pickup_pose)
+        await self.cartesian_move(pickup_pose)
  
         # Grab the car
         await self.gripper_set(car_info['width'])
 
         # Lift back up
-        await self.move_to_pose(pre_pickup_pose)
+        await self.cartesian_move(pre_pickup_pose)
 
     # -------------------------------------------------------------------------
     # Placing car on track
