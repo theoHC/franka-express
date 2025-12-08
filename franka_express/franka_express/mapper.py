@@ -199,7 +199,7 @@ class Mapper:
         if newTrackflow:
             #compute the track pose from the loco pose
             LocoScanPose = Pose()
-            LocoScanPose.position.x = outDict[0][0]
+            LocoScanPose.position.x = outDict[0][0] - 0.2
             LocoScanPose.position.y = outDict[0][1]
             LocoScanPose.position.z = .5
             LocoScanPose.orientation = Quaternion(x=1.0, y=0.0, z=0.0, w=0.0)
@@ -227,7 +227,7 @@ class Mapper:
                     rclpy.spin_once(self.node, timeout_sec=2)
 
             LocoSpacePose = PoseStamped()
-            LocoSpacePose.pose.position.x = .3
+            LocoSpacePose.pose.position.x = .35
             LocoSpacePose.header.stamp = rclpy.time.Time().to_msg()
             LocoSpacePose.header.frame_id = 'loco'
             BaseFrameTrackPose: PoseStamped = self.tf_buffer.transform(LocoSpacePose,
@@ -235,6 +235,7 @@ class Mapper:
                                                                             timeout=rclpy.duration.Duration(seconds=0))
             
             BaseFrameTrackPose.pose.position.z = .4
+            BaseFrameTrackPose.pose.position.x -= .2
             BaseFrameTrackPose.pose.orientation = Quaternion(x=1.0, y=0.0, z=0.0, w=0.0)
 
             await self.node.interface.Planner.planPathToPoseMsg(BaseFrameTrackPose, execImmediately=True)
