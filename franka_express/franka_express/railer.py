@@ -207,9 +207,15 @@ class Railer:
         lifted_pose.pose.position.z += lift_height
         await self.cartesian_move(lifted_pose.pose)
 
+        #add pause
+        for i in range(5):
+            rclpy.spin_once(self.conductor, timeout_sec=0.1)
         # Set back down
         await self.cartesian_move(bogie_pose_st.pose)
+        for i in range(5):
+            rclpy.spin_once(self.conductor, timeout_sec=0.1)
 
+        #add pause
         # Release
         await self.gripper_set(0.06)
 
