@@ -239,7 +239,7 @@ class Railer:
         Does not return anything
         '''
         # Initialize hardcoded vars
-        planning_board_height = 0.02 # TODO Verify this
+        planning_board_height = 0.02
         switch_offset_negy = 0.0391 # y distance to lower part of box
         switch_offset_posy = 0.051 # y distance to upper part of box
         switch_lower_height = 0.0391 + planning_board_height
@@ -287,7 +287,7 @@ class Railer:
             # Add to a list of waypoints to pass to Cartesian path
             # Will need to be poses
             way_pose = Pose()
-            way_pose.position.x = switch_pose.position.x
+            way_pose.position.x = switch_pose.position.x - 0.01 # 1 cm
             way_pose.position.y = start_y + dy
             way_pose.position.z = start_z + dz
             way_pose.orientation.x = 1.0
@@ -305,7 +305,8 @@ class Railer:
         self.conductor.get_logger().info(f'First pose is {waypoints[0]}')
         await self.interface.Planner.planCartesianPath(
             waypoints,
-            execImmediately=True
+            execImmediately=True,
+            orientation=True
             )
     
 
