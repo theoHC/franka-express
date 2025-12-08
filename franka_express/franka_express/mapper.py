@@ -244,7 +244,7 @@ class Mapper:
                 rclpy.spin_once(self.node, timeout_sec=2)
 
         newSpacePose = PoseStamped()
-        newSpacePose.pose.position.x = x_offsetF
+        newSpacePose.pose.position.x = x_offset
         newSpacePose.pose.position.y = y_offset
         newSpacePose.pose.orientation = Quaternion(x=0.0, y=0.0, z=0.707, w=0.707)
         newSpacePose.header.stamp = rclpy.time.Time().to_msg()
@@ -489,8 +489,6 @@ class Mapper:
 
     def track_detector(self, colorimg, depthimg, t_base):
         points = self.trackdetector.detect_track(colorimg)
-
-        self.node.get_logger().info(f'Track points: {points}')
 
         self.trackdetector.visualize(colorimg)
 
