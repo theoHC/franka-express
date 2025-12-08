@@ -572,6 +572,9 @@ class Mapper:
 
         car_pose_base = self.image_to_base_pose(cx, cy, cv_img_depth, t_base)
 
+        if car_pose_base is None:
+            return
+
         #Publish the detected position on the tf tree
         car_point_frame = TransformStamped()
         car_point_frame.header.stamp = self.node.get_clock().now().to_msg()
