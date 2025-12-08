@@ -156,7 +156,7 @@ class Conductor(Node):
         #     execImmediately=True
         # )
 
-        car_dict, trackPose, trackLen = await self.mapper.Yolo_Scan_Scene(caronly=True)
+        car_dict, trackPose, trackLen = await self.mapper.Yolo_Scan_Scene()
 
         self.get_logger().info(f'car dict is {car_dict}')
         await self.railer.rail(car_dict, trackPose, trackLen)
