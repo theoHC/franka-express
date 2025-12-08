@@ -53,7 +53,7 @@ class Mapper:
         self.train_cars_dict = {} # What will be sent to railer
         self.results_for_averaging = []
         # Declare a ROS parameter for confidence threshold
-        self.node.declare_parameter('confidence', 0.7)  # default 0.7
+        self.node.declare_parameter('confidence', 0.6)  # default 0.7
         self.confidence = self.node.get_parameter('confidence').get_parameter_value().double_value
 
         # Find current folder
@@ -105,9 +105,9 @@ class Mapper:
         # Move to the approx pose of the box, hardcoded.
         self.state = State.Scan
         box_approx_pose = Pose()
-        box_approx_pose.position.x = 0.12
-        box_approx_pose.position.y = .35
-        box_approx_pose.position.z = 0.4 # Same as ready
+        box_approx_pose.position.x = 0.075
+        box_approx_pose.position.y = .43
+        box_approx_pose.position.z = 0.275 # Same as ready
         box_approx_pose.orientation.x = 1.0
         box_approx_pose.orientation.y = 0.0
         box_approx_pose.orientation.z = 0.0
@@ -246,7 +246,7 @@ class Mapper:
 
         LocoPose = self.Yolo_Scan_Car(0)
 
-        BaseFrameTrackPose = await self.goToPointRelToPose(LocoPose, 'loco', .4, -.04, .4)
+        BaseFrameTrackPose = await self.goToPointRelToPose(LocoPose, 'loco', .4, -.07, .4)
 
         self.trackBaseRot = -1 * R.from_quat([BaseFrameTrackPose.pose.orientation.x,
                                 BaseFrameTrackPose.pose.orientation.y,

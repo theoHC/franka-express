@@ -37,8 +37,8 @@ class Railer:
         self.interface = interface
 
         self.carMeasurements = {
-            1: self.genCarInfo(.0305, .045, .03, .0182, 0.048, True, 0.011, 0.03),  # 40 ft reefer
-            2: self.genCarInfo(.0305, .049/2, .01, .0191, 0.055, True, 0.011, 0.03),  # nyc caboose
+            1: self.genCarInfo(.030, .049, .03, .0182, 0.048, True, 0.011, 0.03),  # 40 ft reefer
+            2: self.genCarInfo(.0305, .044/2, .01, .0191, 0.055, True, 0.011, 0.03),  # nyc caboose
         }
 
     async def rail(self, cars, trackFrame: str, trackLen: float):
@@ -50,9 +50,11 @@ class Railer:
             trackFrame: name of track frame
             trackLen: length of track in meters
         """
-        track_fraction = 1 / (len(cars) + 1)
+        i = 1
 
         for car_id, approx_location in cars.items():
+            track_fraction = i / (len(cars) + 2)
+
             car_info = self.carMeasurements[car_id]
 
             # Scan and locate the car
@@ -68,6 +70,8 @@ class Railer:
 
             # Seat the bogies on the rails
             await self.seat_bogies(track_pose_st, car_id)
+
+            i += 1
 
     # -------------------------------------------------------------------------
     # Scanning 
@@ -155,7 +159,7 @@ class Railer:
             execImmediately=True
         )
 
-        base_pose_st.pose.position.x -= .013
+        base_pose_st.pose.position.x -= .012
 
         # Move to position above track first
         pre_dropoff = deepcopy(base_pose_st)
@@ -192,9 +196,12 @@ class Railer:
         self.conductor.get_logger().info(f'Seating back bogie at {back_bogie_pose.pose.position}')
         await self.seat_single_bogie(back_bogie_pose)
 
+        back_bogie_pose.pose.position.z = 0.2
+        await self.cartesian_move(back_bogie_pose.pose)
+
     async def seat_single_bogie(self, bogie_pose_st: PoseStamped):
         """Grab a bogie, lift slightly, and reseat it on the rails."""
-        lift_height = 0.003  # 3mm lift
+        lift_height = 0.005  # 3mm lift
 
         # Move to bogie
         await self.cartesian_move(bogie_pose_st.pose)
@@ -206,6 +213,8 @@ class Railer:
         lifted_pose = deepcopy(bogie_pose_st)
         lifted_pose.pose.position.z += lift_height
         await self.cartesian_move(lifted_pose.pose)
+
+        await self.gripper_set(self.BOGIE_WIDTH - .0085)
 
         #add pause
         for i in range(5):
@@ -226,16 +235,17 @@ class Railer:
 
         # Calculate X offset based on front or back
         if front:
-            x_offset = car_info['length'] - car_info['bogieLength'] / 2
+            x_offset = (car_info['length'] - car_info['bogieLength'] / 2) + .005
         else:
-            x_offset = -(car_info['length'] + car_info['bogieLength'] / 2)
+            x_offset = -(car_info['length'] + car_info['bogieLength'] / 2) + .005
 
         bogie_pose.pose.position.x += x_offset
         bogie_pose.pose.position.z -= (car_info['carHeight'] + car_info['bogieHeight'])
 
         # Transform to base frame
         outpose:PoseStamped = self.conductor.tf_buffer.transform(bogie_pose, 'base')
-        outpose.pose.position.z = .0475 + self.GRIPPER_OFFSET
+        outpose.pose.position.z = .044 + self.GRIPPER_OFFSET
+        outpose.pose.position.x -= .01
         
         return outpose
 
