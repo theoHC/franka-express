@@ -762,9 +762,12 @@ class Mapper:
             dx = B[0] - A[0]
             dy = B[1] - A[1]
 
-            yaw = math.atan2(dy, dx)
-            if yaw < 0:
-                yaw += 2 * math.pi   # normalize to [0,2π)
+            yaw = math.atan2(dy, dx) + math.pi/2  # Add 90 degrees to align with car's forward direction
+            self.node.get_logger().info(f'Calculated yaw (radians) ATAN2: {yaw}')
+
+            # Normalize to range 0..π (0..180 degrees)
+            yaw = (yaw % math.pi)
+            self.node.get_logger().info(f'Normalized yaw (degrees 0-180): {math.degrees(yaw):.2f}')
 
             # --- Convert yaw to quaternion ---
             quat = R.from_euler('zxy', [yaw + math.pi/2, math.pi, 0]).as_quat()
