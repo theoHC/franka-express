@@ -224,7 +224,7 @@ class Conductor(Node):
         '''Test throwing the switch.'''
         boxdict = await self.mapper.scan_box()
         self.get_logger().info(f'Box dict is {boxdict}')
-        await self.railer.throw_switch(boxdict=boxdict, SwitchFWD=False)
+        await self.railer.throw_switch(boxdict=boxdict, SwitchFWD=True)
         return res
 
     def genCarApproxTag(
