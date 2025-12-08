@@ -177,7 +177,7 @@ class Railer:
         # Release car
         await self.gripper_set(0.06)
 
-        await self.move_to_pose(pre_dropoff.pose)
+        await self.cartesian_move(pre_dropoff.pose)
 
     # -------------------------------------------------------------------------
     # Seat bogies
@@ -239,7 +239,7 @@ class Railer:
         Does not return anything
         '''
         # Initialize hardcoded vars
-        planning_board_height = 0.02 # TODO Verify this
+        planning_board_height = 0.02
         switch_offset_negy = 0.0391 # y distance to lower part of box
         switch_offset_posy = 0.051 # y distance to upper part of box
         switch_lower_height = 0.0391 + planning_board_height
@@ -254,7 +254,7 @@ class Railer:
         switch_pose.position.y = switch_array[1]
         self.conductor.get_logger().info(f'Y pos is {switch_array[1]}')
         # TODO Remove 0.2 offset when done with testing
-        switch_pose.position.z = switch_array[2] + 0.05 + self.GRIPPER_OFFSET
+        switch_pose.position.z = switch_array[2] + 0.1 + self.GRIPPER_OFFSET
         switch_pose.orientation.x = 1.0
         switch_pose.orientation.y = 0.0
         switch_pose.orientation.z = 0.0
@@ -282,18 +282,18 @@ class Railer:
         for i in range(1,10):
             dy = y_diff*(i/10)
             dz = z_diff*(i/10)
-            self.conductor.get_logger().info(f'dy is {dy}, dz = {dz}')
             # x is the same
             # Add to a list of waypoints to pass to Cartesian path
             # Will need to be poses
             way_pose = Pose()
-            way_pose.position.x = switch_pose.position.x
+            way_pose.position.x = switch_pose.position.x - 0.005 # 1 cm
             way_pose.position.y = start_y + dy
             way_pose.position.z = start_z + dz
             way_pose.orientation.x = 1.0
             way_pose.orientation.y = 0.0
             way_pose.orientation.z = 0.0
             way_pose.orientation.w = 0.0
+            self.conductor.get_logger().info(f'y is {way_pose.position.y}, z = {way_pose.position.z}, x is {way_pose.position.x}')
             waypoints.append(way_pose)
 
         if not SwitchFWD:
@@ -303,10 +303,27 @@ class Railer:
             waypoints = waypoints_rev
         self.conductor.get_logger().info('flipping the switch')
         self.conductor.get_logger().info(f'First pose is {waypoints[0]}')
+        start_flippingPose = Pose()
+        start_flippingPose.position.x = switch_pose.position.x - 0.005
+        start_flippingPose.position.y = start_y
+        start_flippingPose.position.z = start_z + 0.02 # to avoid the switch when moving down
+        start_flippingPose.orientation.x = 1.0
+        start_flippingPose.orientation.y = 0.0
+        start_flippingPose.orientation.z = 0.0
+        start_flippingPose.orientation.w = 0.0
+        # Close the grippers 
+        await self.gripper_set(0.0)
+        await self.interface.Planner.planCartesianPath(
+            [start_flippingPose],
+            execImmediately=True,
+            orientation=True
+        )
         await self.interface.Planner.planCartesianPath(
             waypoints,
-            execImmediately=True
+            execImmediately=True,
+            orientation=True
             )
+    
 
     # -------------------------------------------------------------------------
     # Motion 
