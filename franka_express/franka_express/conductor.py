@@ -185,8 +185,9 @@ class Conductor(Node):
             execImmediately=True
         )
 
-        car_dict = await self.mapper.scan_car_area()
         _, trackPose, trackLen = await self.mapper.Yolo_Scan_Scene()
+        # return response
+        car_dict = await self.mapper.scan_car_area()
         self.get_logger().info(f'car dict is {car_dict}')
         await self.railer.rail(car_dict, trackPose, trackLen)
         # After all the track are railed and coupled

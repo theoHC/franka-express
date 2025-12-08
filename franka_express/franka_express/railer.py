@@ -37,7 +37,7 @@ class Railer:
         self.interface = interface
 
         self.carMeasurements = {
-            1: self.genCarInfo(.031, .045, .03, .0182, 0.048, True, 0.011, 0.03),  # 40 ft reefer
+            1: self.genCarInfo(.0305, .045, .03, .0182, 0.048, True, 0.011, 0.03),  # 40 ft reefer
             2: self.genCarInfo(.033, .0504, .01, .0191, 0.055, True, 0.011, 0.03),  # nyc caboose
         }
 
@@ -50,7 +50,7 @@ class Railer:
             trackFrame: name of track frame
             trackLen: length of track in meters
         """
-        track_fraction = 1 / len(cars)
+        track_fraction = 1 / (len(cars) + 1)
 
         for car_id, approx_location in cars.items():
             car_info = self.carMeasurements[car_id]
@@ -151,6 +151,12 @@ class Railer:
             timeout=rclpy.duration.Duration(seconds=0)
         )
 
+        Joint = self.interface.Planner.readyConfig
+        await self.interface.Planner.planPathToConfig(
+            Joint,
+            execImmediately=True
+        )
+
         base_pose_st.pose.position.x -= .014
 
         # Move to position above track first
@@ -170,6 +176,8 @@ class Railer:
 
         # Release car
         await self.gripper_set(0.06)
+
+        await self.move_to_pose(pre_dropoff.pose)
 
     # -------------------------------------------------------------------------
     # Seat bogies
