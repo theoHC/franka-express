@@ -175,6 +175,11 @@ class Conductor(Node):
     async def doTrainStuff(self, request, response):
         """Do all the train stuff."""
         self.get_logger().info("starting to do train stuff")
+        Joint = self.interface.Planner.readyConfig
+        await self.interface.Planner.planPathToConfig(
+            Joint,
+            execImmediately=True
+        )
 
         car_dict = await self.mapper.scan_car_area()
         _, trackPose, trackLen = await self.mapper.Yolo_Scan_Scene()

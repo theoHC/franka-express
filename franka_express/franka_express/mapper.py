@@ -172,9 +172,10 @@ class Mapper:
         # Move to car staging area pose
         car_staging_pose = Pose()
         car_staging_pose.position.x = 0.0
-        car_staging_pose.position.y = 0.156 # this is a guess
+        car_staging_pose.position.y = 0.5 # this is a guess
         car_staging_pose.position.z = 0.487 # Same height as ready
-        self.interface.Planner.planPathToPoseMsg(
+        car_staging_pose.orientation = Quaternion(x=1.0, y=0.0, z=0.0, w=0.0)
+        await self.interface.Planner.planPathToPoseMsg(
             car_staging_pose,
             execImmediately=True
         )
@@ -202,17 +203,19 @@ class Mapper:
             else:
                 avgp = np.mean(plist, axis=0)
                 outDict[key] = avgp
-
-        for thing in toRemove:
-            self.objpointsbuffer.pop(key, None) # IDK what this does
+        
+        outDict.pop(0, None) #Remove the loco + controls
+        outDict.pop(3, None)
+        outDict.pop(4, None)
 
         self.state = State.Idle
+
+        return 
     
     async def Yolo_Scan_Scene(self, newTrackflow = True):
         '''Scans the locomotive and then the track.
         Returns: Track Pose and track length'''
         Joint = self.interface.Planner.readyConfig
-        self.node.get_logger().info(f'Joint state is {Joint}')
         await self.interface.Planner.planPathToConfig(
             Joint,
             execImmediately=True
@@ -762,7 +765,7 @@ class Mapper:
             dx = B[0] - A[0]
             dy = B[1] - A[1]
 
-            yaw = math.atan2(dy, dx) + math.pi/2  # Add 90 degrees to align with car's forward direction
+            yaw = math.atan2(dy, dx) + math.pi  # Add 90 degrees to align with car's forward direction
             self.node.get_logger().info(f'Calculated yaw (radians) ATAN2: {yaw}')
 
             # Normalize to range 0..π (0..180 degrees)
