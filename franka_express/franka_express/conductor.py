@@ -40,7 +40,7 @@ class Conductor(Node):
     """User node."""
 
     def __init__(self):
-        """Set up motion planning interface and create service."""
+        """Set up motion planning interface, create services and subscriptions."""
         super().__init__('conductor')
 
         self.interface = MotionPlanningInterface(
@@ -102,6 +102,7 @@ class Conductor(Node):
 
 
     def image_callback(self, msg):
+        '''Gets the images from the cv2 pipeline.'''
         self.last_image = msg
 
         # Optional: compute orientation continuously here
@@ -165,7 +166,7 @@ class Conductor(Node):
 
     # Citation CHAT GPT
     def clear_scene(self):
-        '''Clears the scene after a delay.'''
+        '''Clears the planning scene after a delay.'''
         self.clean_client.call_async(Trigger.Request())
         # END CITATION
         self.delay_clearing.cancel()
@@ -175,9 +176,8 @@ class Conductor(Node):
     #     self.interface.scene.LoadScene()
     #     self.set_scene.cancel()
 
-
     async def doTrainStuff(self, request, response):
-        """Do all the train stuff."""
+        """Service callback to run the complete activity of the project."""
         self.get_logger().info("starting to do train stuff")
         Joint = self.interface.Planner.readyConfig
         await self.interface.Planner.planPathToConfig(
@@ -192,6 +192,7 @@ class Conductor(Node):
         await self.railer.rail(car_dict, trackPose, trackLen)
         # After all the track are railed and coupled
         # Call Throw Switch in railer
+        # Going to add a coupler function here
         boxdict = await self.mapper.scan_box()
         await self.railer.throw_switch(boxdict=boxdict)
         return response

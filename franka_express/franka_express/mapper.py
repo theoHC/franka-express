@@ -98,8 +98,48 @@ class Mapper:
 
         self.trackBaseRot = 0
 
+    async def scan_box(self):
+        '''Functions similarly to scan_car_area,
+        moves to the pose it should be at and scans until it grabs 50 poses and averages them.
+        Returns: dict of 1 with box id and xyz + quaternon'''
+        # Move to the approx pose of the box, hardcoded.
+        self.state = State.Scan
+        box_approx_pose = Pose()
+        box_approx_pose.position.x = 0.1
+        box_approx_pose.position.y = -0.35
+        box_approx_pose.position.z = 0.487 # Same as ready
+        box_approx_pose.orientation.x = 1.0
+        box_approx_pose.orientation.y = 0.0
+        box_approx_pose.orientation.z = 0.0
+        box_approx_pose.orientation.w = 0.0
+        await self.interface.Planner.planPathToPoseMsg(
+            box_approx_pose,
+            execImmediately=True
+        )
+        
+        self.objpointsbuffer = {} # Reinitialize since this is the final step
+        self.node.get_logger().info(f'Beginning box scan')
+        while self.getLenOfOPB() < 50:
+            spin_once(self.node, timeout_sec=2)
+        outDict = {}
+        toRemove = []
+        for key, plist in self.objpointsbuffer.items():
+            self.node.get_logger().info('Looping through dict')
+            #If we have less than 10 of a class, presume them to be incidental false IDs
+            
+            if len(plist) < 10:
+                toRemove.append(key)
+            else:
+                avgp = np.mean(plist, axis=0)
+                outDict[key] = avgp
+        for thing in toRemove:
+            self.objpointsbuffer.pop(key, None)
+        self.node.get_logger().info('setting to Idle now')
+        self.state = State.Idle
+        return outDict
+
     def set_scene(self):
-        '''Delays creating the initial planning scene.'''
+        '''Creates the planning scene from a yaml file.'''
         self.scene_file = (
             self.node.get_parameter('scene').get_parameter_value().string_value
         )
@@ -108,7 +148,7 @@ class Mapper:
         self.delay_scene.cancel()
 
     async def scan_car_area(self):
-        '''Moves to the car staging area and get the car xyz and qx,qy,qz,qw.
+        '''Moves to the car staging area scan each car.
         Returns: outDict - dictionary of cars with key as car_id and 
         value as 7 vector containing xyz and qx,qy,qz,qw
         '''
@@ -223,6 +263,18 @@ class Mapper:
         return outDict, trackPose, trackLen
     
     async def goToPointRelToPose(self, inpose, framename, x_offset, y_offset, z_height):
+        '''
+        Generates a transform in the tf tree in the base frame.
+        
+        :param self: Description
+        :param inpose: Pose to be transformed
+        :param framename: frame name
+        :param x_offset: x position relative to base
+        :param y_offset: y position relative to base
+        :param z_height: z position relative to base
+        :return: PoseStamped in the base frame
+        '''
+        # TODO confirm this
         self.node.get_logger().info('GOTO FIRE!!!!')
 
         newTF = pose_to_transform(inpose)
@@ -260,6 +312,13 @@ class Mapper:
         return BaseFrameTargetPose
 
     async def scanTrack(self, isFinal = True):
+        '''
+        Scan the track until 50 points have been collected.
+        After which publishes the average transform to the tf tree
+        :param isFinal: Description
+        :returns: Track Pose, Track Length, and the angle of rotation of the track
+        '''
+        # TODO Not sure what isFinal does
         self.state = State.Track
 
         self.objpointsbuffer = {}
@@ -316,10 +375,7 @@ class Mapper:
 
     def Yolo_Scan_Car(self, car):
         '''
-        Docstring for Yolo_Scan_Car
-        
-        :param self: Description
-        :param car: Class of the car to use
+        :param car: Class id of the car
 
         Returns a pose at the center of the car, with z facing down, rotated s.t. x is along the axis of the car
         '''
@@ -375,13 +431,13 @@ class Mapper:
         return maxLen
 
     def carloc_averager(self, carlocs):
-
+        '''Outputs an averaged pose given a list of poses.
+        returns: The averaged pose'''
         posarr = []
         ###### Begin_Citation: Sayantony ######
         A = np.zeros((4, 4))
 
         for carloc in carlocs:
-            # self.node.get_logger().info(f'quats are {carloc[3]} {carloc[4]}, {carloc[5]}, {carloc[6]}')
             posarr.append([carloc[0], carloc[1], carloc[2]])
 
             q = np.array([carloc[3], carloc[4], carloc[5], carloc[6]])
@@ -405,8 +461,6 @@ class Mapper:
 
     def tf_publisher(self, pose, frame_id, name, Id):
         '''
-        Docstring for tf_publisher.
-        
         :param pose: 6 Vector of pose
         :param frame_id: Parent frame, usually base
         :param name: Name of class
@@ -426,7 +480,7 @@ class Mapper:
         self.tf_broadcaster.sendTransform(transform)
 
     def image_callback(self, depth, img):
-        '''Is called constantly, gets depth image from'''
+        '''Gets the image and depth pixels from the realsense camera.'''
         t_base = TransformStamped()
         
         if self.state != State.Idle:
@@ -491,6 +545,11 @@ class Mapper:
         return point_base
 
     def track_detector(self, colorimg, depthimg, t_base):
+        '''Populates dictionary with poses of the track and publishes the resulting transforms to the tf tree.
+        :param colorimg: The color image from the camera
+        :param depthimg: The depth image from the camera
+        :param t_base: Transform relative to base frame
+        '''
         points = self.trackdetector.detect_track(colorimg)
 
         self.trackdetector.visualize(colorimg)
@@ -499,7 +558,6 @@ class Mapper:
 
         if points.shape[0] < 2:
             return
-
 
         # Validate points are within image bounds
         h, w = depthimg.shape[:2]
@@ -577,7 +635,12 @@ class Mapper:
                 self.objpointsbuffer[-1] = track_pose_list
 
     def buffer_carpose(self, center, cartype, cv_img_depth, t_base):
-        '''Add a detected car to the buffer, doing all the transforms and stuff'''
+        '''Populates a dict of each detected object with its pose.
+        :param center: A list containing the x and y coords of the center of the object and a four vect of its quaternion.
+        :param cartype: Class Id of the object
+        :param cv_img_depth: Depth pixel of the object
+        :param t_base: Transform relative to base frame
+        '''
         cx, cy, quat = center
 
         car_pose_base = self.image_to_base_pose(cx, cy, cv_img_depth, t_base)
@@ -619,7 +682,8 @@ class Mapper:
                 self.objpointsbuffer[cartype] = car_pose_list
 
     def center_from_bounding_box(self, vector):
-        '''Takes in an 8 vector of the x,y of the four corners.'''
+        '''Will likely be removed'''
+        # TODO get rid of this?
         # Assume the x,ys are in the order of top right, top left, bottom right, bottom left
         tr = vector[0]
         tl = vector[1]
@@ -631,11 +695,8 @@ class Mapper:
         return cx,cy
 
     def info_callback(self, info_msg):
-        '''
-        Docstring for image_callback
-        
-        :param msg: image from the cv2 pipeline
-        Gets all the trains in the image and outputs a dict of train classes and transforms
+        '''Gets the camera intrisics from the cameraInfo topic
+        :param info_msg: image from the cv2 pipeline
         '''
         self.info_msg = info_msg
         self.intrinsic_mat = np.reshape(np.array(self.info_msg.k), (3, 3))
@@ -654,6 +715,7 @@ class Mapper:
         Args:
             result (_type_): YOLO result
         """
+        # TODO get rid of this?
         center_quat_list = []
         #&&&&&&& Citation $$$$$$$$$
         #  https://www.robotexchange.io/t/how-to-use-orientated-bounding-boxes-obb-using-yolo/3049
@@ -687,7 +749,13 @@ class Mapper:
         return center_quat_list
     
     def QuatFromLongEdge(self, result):
-        '''Calculating angle from long edge of the box.'''
+        """
+        Given the corners of a bounding box, return the orientation
+        of the gripper needed to grab the car.
+
+        Args:
+            result (_type_): YOLO result
+        """
         # Get corners from the bounding box, will be a tensor object
         centerslist = []
         self.car_collision_list = []
