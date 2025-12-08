@@ -26,8 +26,6 @@ from franka_express.track_detector import TrackDetector
 import math
 from scipy.spatial.transform import Rotation as R
 
-from sensor_msgs.msg import JointState
-
 from time import sleep
 
 class State(Enum):
@@ -195,6 +193,11 @@ class Mapper:
             self.objpointsbuffer.pop(key, None)
 
         self.state = State.Idle
+
+        if caronly:
+            outDict.pop(0, None)
+
+            return outDict, None, 0
 
         if newTrackflow:
             #compute the track pose from the loco pose
@@ -571,6 +574,9 @@ class Mapper:
         cx, cy, quat = center
 
         car_pose_base = self.image_to_base_pose(cx, cy, cv_img_depth, t_base)
+
+        if car_pose_base is None:
+            return
 
         #Publish the detected position on the tf tree
         car_point_frame = TransformStamped()

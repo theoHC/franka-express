@@ -28,6 +28,8 @@ class Railer:
     TRACK_PLACE_QUAT = Quaternion(x=0.70710678, y=0.70710678, z=0.0, w=0.0)
     BOGIE_WIDTH = 0.028
     GRIPPER_OFFSET = 0.0345
+    CAR_PICKUP_HEIGHT = .042 + GRIPPER_OFFSET
+    TRACK_HEIGHT = .0113
 
     def __init__(self, conductor: Node, interface):
         """Initialize railer."""
@@ -35,7 +37,7 @@ class Railer:
         self.interface = interface
 
         self.carMeasurements = {
-            1: self.genCarInfo(.0315, .045, .02, .0182, 0.048, True, 0.011, 0.03),  # 40 ft reefer
+            1: self.genCarInfo(.0315, .045, .03, .0182, 0.048, True, 0.011, 0.03),  # 40 ft reefer
             2: self.genCarInfo(.033, .0504, .01, .0191, 0.055, True, 0.011, 0.03),  # nyc caboose
         }
 
@@ -57,14 +59,14 @@ class Railer:
             car_pose = await self.scan_for_car(car_id, approx_location)
 
             # Pick up the car
-            await self.pickup_car(car_pose, car_info)
-
-            return 
+            await self.pickup_car(car_pose, car_info) 
 
             # Move car to track position
             track_offset = trackLen * track_fraction
             track_pose_st = self.build_track_pose(track_offset, car_info)
             await self.place_car_on_track(car_id=car_id, track_pose_st=track_pose_st)
+
+            return
 
             # Seat the bogies on the rails
             await self.seat_bogies(track_pose_st, car_id)
@@ -74,7 +76,7 @@ class Railer:
 
     async def scan_for_car(self, car_id: int, approx_location: np.ndarray) -> Pose:
         """Move to scan position and locate car with camera."""
-        scan_height = 0.5
+        scan_height = 0.3
 
         scan_pose = Pose()
         scan_pose.orientation = self.DOWN_QUAT
@@ -114,12 +116,11 @@ class Railer:
 
         # Lower to grab position
         pickup_pose = deepcopy(car_pose)
-        pickup_pose.position.z -= car_info['grabHeight']
+        pickup_pose.position.z = self.CAR_PICKUP_HEIGHT
 
         self.conductor.get_logger().info(f'Lowering to pickup height: {pickup_pose.position.z}')
         await self.move_to_pose(pickup_pose)
-
-        return 
+ 
         # Grab the car
         await self.gripper_set(car_info['width'])
 
@@ -159,11 +160,11 @@ class Railer:
 
         # Lower to place position
         place_pose = deepcopy(base_pose_st)
-        place_pose.pose.position.z += self.carMeasurements[car_id]['placeHeight']
+        place_pose.pose.position.z = self.CAR_PICKUP_HEIGHT + self.TRACK_HEIGHT
         place_pose.pose.orientation = self.TRACK_PLACE_QUAT
 
         self.conductor.get_logger().info('Lowering car onto track')
-        await self.move_to_pose(place_pose.pose)
+        await self.cartesian_move(place_pose.pose)
 
         # Release car
         await self.gripper_set(0.06)
