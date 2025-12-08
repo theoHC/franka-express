@@ -177,7 +177,7 @@ class Railer:
         # Release car
         await self.gripper_set(0.06)
 
-        await self.move_to_pose(pre_dropoff.pose)
+        await self.cartesian_move(pre_dropoff.pose)
 
     # -------------------------------------------------------------------------
     # Seat bogies
