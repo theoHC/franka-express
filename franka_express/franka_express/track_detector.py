@@ -23,89 +23,49 @@ class TrackDetector:
     def __init__(self, config: DetectorConfig = DetectorConfig()):
         self.cfg = config
 
+
     def detect_track(self, img, debug: bool = False):
-        """
-        Main pipeline to process an image and return poses.
-        
-        Args:
-            img: Input BGR image.
-            debug: If True, returns intermediate masks in the second return value.
-        
-        Returns:
-            poses: List of (x, y, theta) tuples.
-            debug_info: Dictionary containing visualization masks (if debug=True).
-        """
-        # img = cv.flip(img, 0)
-        # Get initial skeleton from dark areas
         skeleton, _ = self.get_track_skeleton(img)
-
-        # Extract bright rails
         raw_rails = self.get_bright_rails_mask(img)
-
-        # Filter rails based on distance to skeleton
         filtered_rails, skel_dist = self.filter_by_skeleton_distance(raw_rails, skeleton)
-
-        # Clean contours by area
         final_rails = self.filter_contours_by_area(filtered_rails)
-
-        # Connect components to form a binary mask
         rail_binary = self.create_rail_binary_mask(final_rails, skel_dist)
+        rail_centerline, dilated = self.get_rail_centerline(rail_binary)
 
-        # Get the centerline of the refined rail mask
-        rail_centerline, _ = self.get_rail_centerline(rail_binary)
-
-        # Generate Poses via Splines
-        poses, _, spline_curves = self.process_centerline_to_tfs(rail_centerline)
-
-        debug_info = {}
-
-        debug_info = {
+        if debug:
+            debug_info = {
                 "skeleton": skeleton,
                 "raw_rails": raw_rails,
+                "filtered_rails": filtered_rails,
                 "final_rails": final_rails,
+                "rail_binary": rail_binary,
                 "rail_centerline": rail_centerline,
-                "spline_curves": spline_curves
             }
-        
-        if debug:
-            return poses, debug_info
-        else:
-            return poses
+            return rail_centerline, debug_info
+
+        return rail_centerline
+
         
     def visualize(self, img):
-            """
-            Simple visualization: Flips image, detects track, draws arrows, and shows result.
-            """
-            flip_img = cv.flip(img, 0)
-            
-            # Run Detection
-            poses, debug_data = self.detect_track(flip_img, debug=True)
+        flip_img = cv.flip(img, 0)
 
-            # Draw Results on a copy
-            vis_img = flip_img.copy()
-            
-            # Draw Splines (Cyan)
-            if "spline_curves" in debug_data:
-                for curve in debug_data["spline_curves"]:
-                    cv.polylines(vis_img, [curve], isClosed=False, color=(255, 255, 0), thickness=3)
+        centerline, debug_data = self.detect_track(flip_img, debug=True)
 
-            # Draw Poses (Red Arrows)
-            for x, y, theta in poses:
-                start_pt = (int(x), int(y))
-                end_pt = (int(x + 20 * np.cos(theta)), int(y + 20 * np.sin(theta)))
-                cv.arrowedLine(vis_img, start_pt, end_pt, (0, 0, 255), 2, tipLength=0.3)
+        vis_img = flip_img.copy()
 
-            # Stack Side-by-Side and Show
-            # Left: Raw Image, Right: Detected Track
-            combined = np.hstack((flip_img, vis_img))
-            
-            cv.namedWindow("Track Detector", cv.WINDOW_NORMAL)
-            cv.imshow("Track Detector", combined)
-        
-            if cv.waitKey(1) == ord('q'):
-                exit()
-                
-            return combined
+        # Draw centerline pixels in red
+        ys, xs = np.where(centerline > 0)
+        for x, y in zip(xs, ys):
+            cv.circle(vis_img, (x, y), 1, (0, 0, 255), -1)
+
+        combined = np.hstack((flip_img, vis_img))
+
+        cv.imshow("Track Detector", combined)
+        if cv.waitKey(1) == ord('q'):
+            exit()
+
+        return combined
+
 
     ###### Core Image Processing  #########
 
@@ -207,6 +167,18 @@ class TrackDetector:
         segments[junction_mask > 0] = 0
         num_labels, labels = cv.connectedComponents(segments)
         return segments, labels, num_labels - 1
+
+
+    def remove_border_pixels(self, img, border=20):
+        """
+        Sets a border of width `border` to zero so edge artifacts are removed.
+        """
+        h, w = img.shape[:2]
+        img[:border, :] = 0        
+        img[h-border:, :] = 0      
+        img[:, :border] = 0     
+        img[:, w-border:] = 0       
+        return img
 
     
     def order_segment_points(self, labels, label_id):
