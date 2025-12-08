@@ -116,7 +116,7 @@ class Mapper:
         # Move to car staging area pose
         car_staging_pose = Pose()
         car_staging_pose.position.x = 0.0
-        car_staging_pose.position.y = 0.35 # this is a guess
+        car_staging_pose.position.y = -0.35 # this is a guess
         car_staging_pose.position.z = 0.44 # Same height as ready
         car_staging_pose.orientation = Quaternion(x=1.0, y=0.0, z=0.0, w=0.0)
         await self.interface.Planner.planPathToPoseMsg(
@@ -199,7 +199,7 @@ class Mapper:
         LocoScanPose = Pose()
         LocoScanPose.position.x = outDict[0][0] - 0.1
         LocoScanPose.position.y = outDict[0][1]
-        LocoScanPose.position.z = .5
+        LocoScanPose.position.z = .42
         LocoScanPose.orientation = Quaternion(x=1.0, y=0.0, z=0.0, w=0.0)
 
         await self.node.interface.Planner.planPathToPoseMsg(LocoScanPose, execImmediately=True)
