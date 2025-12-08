@@ -287,7 +287,7 @@ class Railer:
             # Add to a list of waypoints to pass to Cartesian path
             # Will need to be poses
             way_pose = Pose()
-            way_pose.position.x = switch_pose.position.x - 0.01 # 1 cm
+            way_pose.position.x = switch_pose.position.x - 0.02 # 1 cm
             way_pose.position.y = start_y + dy
             way_pose.position.z = start_z + dz
             way_pose.orientation.x = 1.0
@@ -303,6 +303,21 @@ class Railer:
             waypoints = waypoints_rev
         self.conductor.get_logger().info('flipping the switch')
         self.conductor.get_logger().info(f'First pose is {waypoints[0]}')
+        start_flippingPose = Pose()
+        start_flippingPose.position.x = switch_pose.position.x - 0.02
+        start_flippingPose.position.y = start_y
+        start_flippingPose.position.z = start_z + 0.02 # to avoid the switch when moving down
+        start_flippingPose.orientation.x = 1.0
+        start_flippingPose.orientation.y = 0.0
+        start_flippingPose.orientation.z = 0.0
+        start_flippingPose.orientation.w = 0.0
+        # Close the grippers 
+        await self.gripper_set(0.0)
+        await self.interface.Planner.planCartesianPath(
+            [start_flippingPose],
+            execImmediately=True,
+            orientation=True
+        )
         await self.interface.Planner.planCartesianPath(
             waypoints,
             execImmediately=True,
