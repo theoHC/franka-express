@@ -6,3 +6,4 @@
         <param name="name" value="franka_calib"/>
     </node>
 </launch>
+<include file="$(find realsense2_camera)/launch/rs_launch.py"/>
