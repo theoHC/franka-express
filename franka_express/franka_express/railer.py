@@ -382,7 +382,7 @@ class Railer:
     async def gripper_set(self, width: float):
         """Set gripper to specific width."""
         real_width = width - 0.0145
-        await self.interface.Planner.operate_gripper_move(width=real_width)
+        await self.interface.Planner.operate_gripper(width=real_width)
 
 
     # Generating Car Info
