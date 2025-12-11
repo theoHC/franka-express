@@ -191,7 +191,7 @@ class Conductor(Node):
     #     self.interface.scene.LoadScene()
     #     self.set_scene.cancel()
 
-    async def doTrainStuff(self, request, response):
+    async def doTrainStuff(self, req, res):
         """Service callback to run the complete activity of the project."""
         self.get_logger().info("starting to do train stuff")
         Joint = self.interface.Planner.readyConfig
@@ -200,15 +200,15 @@ class Conductor(Node):
             execImmediately=True
         )
 
-        _, trackPose, trackLen = await self.mapper.Yolo_Scan_Scene()
+        _, trackPose = await self.mapper.Yolo_Scan_Scene()
         # return response
         car_dict = await self.mapper.scan_car_area()
         self.get_logger().info(f'car dict is {car_dict}')
-        await self.railer.rail(car_dict, trackPose, trackLen)
+        await self.railer.rail(car_dict, trackPose)
         # After all the track are railed and coupled
         # Call Throw Switch in railer
         # Going to add a coupler function here
-        return response
+        return res
 
     async def scanscene_callback(self, req, res):
         """Testing function to initiate the scanning of the car"""

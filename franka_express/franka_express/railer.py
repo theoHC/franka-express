@@ -37,8 +37,8 @@ class Railer:
         self.interface = interface
 
         self.carMeasurements = {
-            1: self.genCarInfo(.0295, .049, .03, .0182, 0.048, True, 0.011, 0.03, 0.007),  # 40 ft reefer
-            2: self.genCarInfo(.0305, .044/2, .01, .0191, 0.055, True, 0.011, 0.03, .005),  # nyc caboose
+            1: self.genCarInfo(.029, .049, .03, .0182, 0.048, True, 0.011, 0.03, 0.0),  # 40 ft reefer
+            2: self.genCarInfo(.0305, .044/2, .01, .0191, 0.055, True, 0.011, 0.03, 0.0),  # nyc caboose
         }
 
     async def rail(self, cars, trackFrame: str, trackLen: float):
@@ -56,7 +56,7 @@ class Railer:
         """
         i = 0
 
-        trackDistances = [.08, .15]
+        trackDistances = [0.0, 0.0]
 
         for car_id, approx_location in cars.items():
             track_fraction = i + 1 / (len(cars) + 2)
@@ -97,7 +97,7 @@ class Railer:
             of the 
         
         """
-        scan_height = 0.3
+        scan_height = 0.4
 
         scan_pose = Pose()
         scan_pose.orientation = self.DOWN_QUAT

@@ -249,7 +249,7 @@ class Mapper:
 
         LocoPose = self.Yolo_Scan_Car(0)
 
-        BaseFrameTrackPose = await self.goToPointRelToPose(LocoPose, 'loco', .4, -.07, .4)
+        BaseFrameTrackPose = await self.goToPointRelToPose(LocoPose, 'loco', .4, -.075, .4)
 
         self.trackBaseRot = -1 * R.from_quat([BaseFrameTrackPose.pose.orientation.x,
                                 BaseFrameTrackPose.pose.orientation.y,
@@ -257,13 +257,23 @@ class Mapper:
                                 BaseFrameTrackPose.pose.orientation.w]
                                 ).as_euler('zxy', degrees=False)[0]
 
-        trackPose, trackLen, _ = await self.scanTrack(isFinal=True)
+        trackPose, _ = await self.scanTrack(isFinal=True)
+
+        BaseFrameTrackPose = await self.goToPointRelToPose(LocoPose, 'loco', .4, -.065, .4)
+
+        self.trackBaseRot = -1 * R.from_quat([BaseFrameTrackPose.pose.orientation.x,
+                                BaseFrameTrackPose.pose.orientation.y,
+                                BaseFrameTrackPose.pose.orientation.z,
+                                BaseFrameTrackPose.pose.orientation.w]
+                                ).as_euler('zxy', degrees=False)[0]
+
+        trackPose, _ = await self.scanTrack(isFinal=True)
 
         outDict.pop(0, None)
         
         self.state = State.Idle
 
-        return outDict, trackPose, trackLen
+        return outDict, trackPose
     
     async def goToPointRelToPose(self, inpose, framename, x_offset, y_offset, z_height):
         '''
@@ -277,9 +287,6 @@ class Mapper:
         :param z_height: z position relative to base
         :return: PoseStamped in the base frame
         '''
-        # TODO confirm this
-        self.node.get_logger().info('GOTO FIRE!!!!')
-
         newTF = pose_to_transform(inpose)
 
         newTFStamped = TransformStamped()
@@ -335,7 +342,7 @@ class Mapper:
         while (not (-1 in self.objpointsbuffer)) or len(self.objpointsbuffer[-1]) < numpoints:
             outTicker += 1
             spin_once(self.node)
-            if outTicker > 100:
+            if outTicker > 100: #Progress reporter that prints every 100 loops
                 outTicker = 0
                 if -1 in self.objpointsbuffer:
                     self.node.get_logger().info(f'Points: {len(self.objpointsbuffer[-1])}')
@@ -346,11 +353,7 @@ class Mapper:
 
         meanpoints = np.mean(np.array(self.objpointsbuffer[-1]), axis=0)
 
-        trackLen = meanpoints[-1]
-
         trackRot = meanpoints[-2]
-
-        self.node.get_logger().info(f'track len: {trackLen}')
 
         if isFinal:
             trackFrame = TransformStamped()
@@ -369,12 +372,11 @@ class Mapper:
             self.staticcaster.sendTransform(trackFrame)
 
         self.state = State.Idle
-        self.node.get_logger().info(f'track length is {trackLen}')
 
         if isFinal:
-            return 'track', trackLen, trackRot
+            return 'track', trackRot
         else:
-            return trackPose, trackLen, trackRot
+            return trackPose, trackRot
 
     def Yolo_Scan_Car(self, car):
         '''
@@ -580,8 +582,6 @@ class Mapper:
         # Fit y = m*x + b
         m, b = np.polyfit(x, y, 1)
 
-        self.node.get_logger().warn(f'm: {m} b: {b}')
-
         # angle from horizontal
         theta_h = np.arctan(m) - np.pi/2
 
@@ -590,23 +590,18 @@ class Mapper:
         quat = R.from_euler('zxy', [theta_h - self.trackBaseRot, math.pi, 0]).as_quat()
 
         #Now, find the first and last points on the track
-        startpoint = np.array([points[0, 0], m * points[0, 0] + b])
+        
+        midpointx = w/2
 
-        h, w = depthimg.shape[:2]
+        trackMidpoint = np.array([midpointx, m * midpointx + b])
 
         if points[-1, 0] >= w:
             points[-1, 0] = .9 * w
 
-        endpoint = np.array([points[-1, 0], m * points[-1, 0]])
-        TrackPose = self.image_to_base_pose(startpoint[0], startpoint[1], depthimg, t_base)
+        TrackPose = self.image_to_base_pose(trackMidpoint[0], trackMidpoint[1], depthimg, t_base)
 
-        endpointpose = self.image_to_base_pose(endpoint[0], endpoint[1], depthimg, t_base)
-
-        if TrackPose is None or endpointpose is None:
-            self.node.get_logger().warn('Invalid track poses computed')
+        if TrackPose is None:
             return
-
-        TrackLen = np.linalg.norm(np.array([TrackPose.position.x - endpointpose.position.x, TrackPose.position.y - endpointpose.position.y]))
 
         track_pose_list = np.array([[TrackPose.position.x,
                             TrackPose.position.y,
@@ -616,7 +611,6 @@ class Mapper:
                             quat[2],
                             quat[3],
                             theta_h,
-                            TrackLen
                             ]])
 
         #Publish the detected position on the tf tree
@@ -773,13 +767,10 @@ class Mapper:
             corners = corners_tensor.cpu().numpy()      # numpy array [4,2]
 
             p1, p2, p3, p4 = corners
-            self.node.get_logger().info(f"\nCorners {corners}")
 
             # --- Compute center of the OBB ---
             center_x = float(corners[:, 0].mean())
             center_y = float(corners[:, 1].mean())
-
-            self.node.get_logger().info(f"\ncenterx {center_x} centery {center_y}")
 
             # --- Determine car orientation from the longest edge ---
             len12 = np.linalg.norm(p2 - p1)
