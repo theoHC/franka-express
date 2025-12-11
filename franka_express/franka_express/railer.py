@@ -324,7 +324,7 @@ class Railer:
             way_pose = Pose()
             way_pose.position.x = switch_pose.position.x - 0.025 # 1 cm
             way_pose.position.y = start_y + dy
-            way_pose.position.z = start_z + dz - .05
+            way_pose.position.z = start_z + dz
             way_pose.orientation.x = 1.0
             way_pose.orientation.y = 0.0
             way_pose.orientation.z = 0.0
