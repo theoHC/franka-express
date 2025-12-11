@@ -147,6 +147,7 @@ class Mapper:
         self.node.get_logger().info("Setting planning scene")
         self.interface.scene.LoadScene(scene=self.scene_file)
         self.delay_scene.cancel()
+        
 
     async def scan_car_area(self):
         '''Moves to the car staging area scan each car.
@@ -536,7 +537,7 @@ class Mapper:
         else:
             # self.node.get_logger().info(f'depth value: {depth}m')
             pass
-        self.node.get_logger().info(f'Instrisics are: {self.fx} and {self.fy}')
+
         X = (imx - self.cx) * depth/ self.fx
         Y = (imy - self.cy) * depth/ self.fy
 
