@@ -87,6 +87,8 @@ class Conductor(Node):
 
         self.create_service(Empty, '/test_orientation', self.test_orientation_callback, callback_group=self.cbgroup)
 
+        self.create_service(Empty, '/pickup_car', self.test_pickup_car, callback_group=self.cbgroup)
+
         self.create_service(Empty,
                             '/test_switch',
                             self.test_switch,
@@ -111,6 +113,19 @@ class Conductor(Node):
         quat = self.mapper.QuatFromLongEdge(results)
         r = R.from_quat(quat)
         self.current_yaw = r.as_euler('xyz')[2]
+
+    async def test_pickup_car(self, req, res):
+        Joint = self.interface.Planner.readyConfig
+        await self.interface.Planner.planPathToConfig(
+            Joint,
+            execImmediately=True
+        )
+
+        carDict = await self.mapper.scan_car_area()
+        pose = await self.railer.scan_for_car(1, carDict[1])
+        await self.railer.pickup_car(pose, self.railer.carMeasurements[1])
+
+        return res
 
     async def test_orientation_callback(self, req, res):
 

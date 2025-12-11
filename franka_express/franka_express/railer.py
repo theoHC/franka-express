@@ -37,7 +37,7 @@ class Railer:
         self.interface = interface
 
         self.carMeasurements = {
-            1: self.genCarInfo(.030, .049, .03, .0182, 0.048, True, 0.011, 0.03, 0.007),  # 40 ft reefer
+            1: self.genCarInfo(.0295, .049, .03, .0182, 0.048, True, 0.011, 0.03, 0.007),  # 40 ft reefer
             2: self.genCarInfo(.0305, .044/2, .01, .0191, 0.055, True, 0.011, 0.03, .005),  # nyc caboose
         }
 
@@ -102,7 +102,7 @@ class Railer:
         scan_pose = Pose()
         scan_pose.orientation = self.DOWN_QUAT
         scan_pose.position = Point(
-            x=approx_location[0] - .05,
+            x=approx_location[0] - .075,
             y=approx_location[1],
             z=scan_height
         )
