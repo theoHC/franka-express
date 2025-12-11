@@ -114,7 +114,8 @@ class Mapper:
         box_approx_pose.orientation.w = 0.0
         await self.interface.Planner.planPathToPoseMsg(
             box_approx_pose,
-            execImmediately=True
+            execImmediately=True,
+            vel_factor=0.13
         )
         
         self.objpointsbuffer = {} # Reinitialize since this is the final step
@@ -161,7 +162,8 @@ class Mapper:
         car_staging_pose.orientation = Quaternion(x=1.0, y=0.0, z=0.0, w=0.0)
         await self.interface.Planner.planPathToPoseMsg(
             car_staging_pose,
-            execImmediately=True
+            execImmediately=True,
+            vel_factor=0.13
         )
         self.state = State.Scan
 
@@ -202,7 +204,8 @@ class Mapper:
         Joint = self.interface.Planner.readyConfig
         await self.interface.Planner.planPathToConfig(
             Joint,
-            execImmediately=True
+            execImmediately=True,
+            vel_factor=0.13
         )
         self.state = State.Scan
 
