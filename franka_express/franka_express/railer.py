@@ -44,6 +44,10 @@ class Railer:
     async def rail(self, cars, trackFrame: str, trackLen: float):
         """
         Rail cars onto track.
+        
+        Given the approximate location of each car, find its exact location,
+        pick it up, put it on a designated spot on the track, and align its bogies
+        with the rails.
 
         Args:
             cars: dict mapping car_id to approximate location array
@@ -51,6 +55,8 @@ class Railer:
             trackLen: length of track in meters
         """
         i = 0
+
+        trackDistances = [.08, .15]
 
         for car_id, approx_location in cars.items():
             track_fraction = i + 1 / (len(cars) + 2)
@@ -64,20 +70,33 @@ class Railer:
             await self.pickup_car(car_pose, car_info) 
 
             # Move car to track position
-            track_offset = trackLen * track_fraction
+            track_offset = trackDistances[i] #trackLen * track_fraction
             track_pose_st = self.build_track_pose(track_offset, car_info)
             await self.place_car_on_track(car_id=car_id, track_pose_st=track_pose_st)
 
             # Seat the bogies on the rails
             await self.seat_bogies(track_pose_st, car_id)
 
-            i += 2
+            i += 1
 
     # -------------------------------------------------------------------------
     # Scanning 
 
     async def scan_for_car(self, car_id: int, approx_location: np.ndarray) -> Pose:
-        """Move to scan position and locate car with camera."""
+        """
+        Move to scan position and locate car with camera.
+
+        Move to a pose such that the car is approximately aligned with the
+        center of the camera frame in order to get the most accurate
+        location information possible (e.g. mimize perspective distortion).
+
+        Args:
+        ----
+            car_id: Number correspoinding with the car being scanned for
+            approx_location: numpy array containing the approximate x, y, and z coords
+            of the 
+        
+        """
         scan_height = 0.3
 
         scan_pose = Pose()
@@ -159,7 +178,7 @@ class Railer:
             execImmediately=True
         )
 
-        base_pose_st.pose.position.x -= .012
+        base_pose_st.pose.position.x -= .0105
 
         # Move to position above track first
         pre_dropoff = deepcopy(base_pose_st)
