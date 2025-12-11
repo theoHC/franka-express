@@ -41,7 +41,7 @@ class Railer:
             2: self.genCarInfo(.0305, .044/2, .01, .0191, 0.055, True, 0.011, 0.03, 0.0),  # nyc caboose
         }
 
-    async def rail(self, cars, trackFrame: str, trackLen: float):
+    async def rail(self, cars, trackFrame: str):
         """
         Rail cars onto track.
         
