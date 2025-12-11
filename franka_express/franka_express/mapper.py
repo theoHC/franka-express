@@ -147,6 +147,7 @@ class Mapper:
         self.node.get_logger().info("Setting planning scene")
         self.interface.scene.LoadScene(scene=self.scene_file)
         self.delay_scene.cancel()
+        
 
     async def scan_car_area(self):
         '''Moves to the car staging area scan each car.
@@ -249,8 +250,8 @@ class Mapper:
 
         LocoPose = self.Yolo_Scan_Car(0)
 
-        BaseFrameTrackPose = await self.goToPointRelToPose(LocoPose, 'loco', .4, -.07, .4)
-
+        BaseFrameTrackPose = await self.goToPointRelToPose(LocoPose, 'loco', .2, -.07, .4)
+        
         self.trackBaseRot = -1 * R.from_quat([BaseFrameTrackPose.pose.orientation.x,
                                 BaseFrameTrackPose.pose.orientation.y,
                                 BaseFrameTrackPose.pose.orientation.z,
@@ -534,7 +535,7 @@ class Mapper:
         else:
             # self.node.get_logger().info(f'depth value: {depth}m')
             pass
-        self.node.get_logger().info(f'Instrisics are: {self.fx} and {self.fy}')
+
         X = (imx - self.cx) * depth/ self.fx
         Y = (imy - self.cy) * depth/ self.fy
 
