@@ -771,10 +771,13 @@ class Mapper:
             corners = corners_tensor.cpu().numpy()      # numpy array [4,2]
 
             p1, p2, p3, p4 = corners
+            self.node.get_logger().info(f"\nCorners {corners}")
 
             # --- Compute center of the OBB ---
             center_x = float(corners[:, 0].mean())
             center_y = float(corners[:, 1].mean())
+
+            self.node.get_logger().info(f"\ncenterx {center_x} centery {center_y}")
 
             # --- Determine car orientation from the longest edge ---
             len12 = np.linalg.norm(p2 - p1)
