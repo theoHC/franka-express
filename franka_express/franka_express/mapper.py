@@ -280,7 +280,6 @@ class Mapper:
         '''
         Generates a transform in the tf tree in the base frame.
         
-        :param self: Description
         :param inpose: Pose to be transformed
         :param framename: frame name
         :param x_offset: x position relative to base
@@ -526,6 +525,14 @@ class Mapper:
             
 
     def image_to_base_pose(self, imx, imy, depthimg, t_base):
+        '''
+        Converts a pixel image to a point in base frame.
+        :param imx: X coordinate of the pixel
+        :param imy: Y coordinate of the pixel
+        :param depthimg: depth image of the pixel
+        :param t_base: Transform to the base frame
+        Returns: Point in the base frame
+        '''
         if imx < 0 or imy < 0 or imx >= depthimg.shape[1] or imy >= depthimg.shape[0]:
             self.node.get_logger().warn(f'Invalid image coordinates: ({imx}, {imy})')
             return None
@@ -554,7 +561,7 @@ class Mapper:
         '''Populates dictionary with poses of the track and publishes the resulting transforms to the tf tree.
         :param colorimg: The color image from the camera
         :param depthimg: The depth image from the camera
-        :param t_base: Transform relative to base frame
+        :param t_base: Transform to the base frame
         '''
         points = self.trackdetector.detect_track(colorimg)
 
@@ -649,7 +656,7 @@ class Mapper:
         :param center: A list containing the x and y coords of the center of the object and a four vect of its quaternion.
         :param cartype: Class Id of the object
         :param cv_img_depth: Depth pixel of the object
-        :param t_base: Transform relative to base frame
+        :param t_base: Transform to the base frame
         '''
         cx, cy, quat = center
 
@@ -760,9 +767,8 @@ class Mapper:
     
     def QuatFromLongEdge(self, result):
         """
-        Given the corners of a bounding box, return the orientation
-        of the gripper needed to grab the car.
-
+        Given the corners of a bounding box, calculate the centerx, centery, and quaternion.
+        Returns: A list of the centerx, centery, and a list of the quaternion.
         Args:
             result (_type_): YOLO result
         """
