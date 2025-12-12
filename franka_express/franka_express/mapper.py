@@ -260,7 +260,7 @@ class Mapper:
 
         trackPose, _ = await self.scanTrack(isFinal=True)
 
-        BaseFrameTrackPose = await self.goToPointRelToPose(LocoPose, 'loco', .4, -.045, .4)
+        BaseFrameTrackPose = await self.goToPointRelToPose(LocoPose, 'loco', .4, -.05, .4)
 
         self.trackBaseRot = -1 * R.from_quat([BaseFrameTrackPose.pose.orientation.x,
                                 BaseFrameTrackPose.pose.orientation.y,
@@ -580,6 +580,11 @@ class Mapper:
         x = points[:, 0]
         y = points[:, 1]
 
+        x_avg = np.mean(x)
+        y_avg = np.mean(y)
+
+        self.node.get_logger().info(f"\nRAW TRACK X_avg {x_avg} Y_avg {y_avg}")
+
         # Fit y = m*x + b
         m, b = np.polyfit(x, y, 1)
 
@@ -596,10 +601,12 @@ class Mapper:
 
         trackMidpoint = np.array([midpointx, m * midpointx + b])
 
+        self.node.get_logger().info(f"\nMIDPOINT X {trackMidpoint[0]} Y {trackMidpoint[1]}")
+
         if points[-1, 0] >= w:
             points[-1, 0] = .9 * w
 
-        TrackPose = self.image_to_base_pose(trackMidpoint[0], trackMidpoint[1], depthimg, t_base)
+        TrackPose = self.image_to_base_pose(x_avg, y_avg, depthimg, t_base)
 
         if TrackPose is None:
             return

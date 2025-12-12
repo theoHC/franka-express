@@ -142,9 +142,9 @@ class Railer:
         self.conductor.get_logger().info(f'Lowering to pickup height: {pickup_pose.position.z}')
         await self.cartesian_move(pickup_pose)
  
-        # Grab the car
-        await self.gripper_set(car_info['width'])
-
+        # # Grab the car
+        # await self.gripper_set(car_info['width'])
+        sleep(1)
         # Lift back up
         await self.cartesian_move(pre_pickup_pose)
 

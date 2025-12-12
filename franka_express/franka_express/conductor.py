@@ -122,8 +122,9 @@ class Conductor(Node):
         )
 
         carDict = await self.mapper.scan_car_area()
-        pose = await self.railer.scan_for_car(1, carDict[1])
-        await self.railer.pickup_car(pose, self.railer.carMeasurements[1])
+        while True:
+            pose = await self.railer.scan_for_car(1, carDict[1])
+            await self.railer.pickup_car(pose, self.railer.carMeasurements[1])
 
         return res
 
@@ -201,7 +202,6 @@ class Conductor(Node):
         )
 
         _, trackPose = await self.mapper.Yolo_Scan_Scene()
-        # return response
         car_dict = await self.mapper.scan_car_area()
         self.get_logger().info(f'car dict is {car_dict}')
         await self.railer.rail(car_dict, trackPose)
