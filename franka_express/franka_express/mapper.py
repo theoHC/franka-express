@@ -100,7 +100,7 @@ class Mapper:
 
     async def scan_box(self):
         '''Functions similarly to scan_car_area,
-        moves to the pose it should be at and scans until it grabs 50 poses and averages them.
+        Moves the end effector to the switch areaand scans until it grabs 50 poses and averages them.
         Returns: dict of 1 with box id and xyz + quaternon'''
         # Move to the approx pose of the box, hardcoded.
         self.state = State.Scan
@@ -150,7 +150,7 @@ class Mapper:
         
 
     async def scan_car_area(self):
-        '''Moves to the car staging area scan each car.
+        '''Moves to the car staging area and scans for cars.
         Returns: outDict - dictionary of cars with key as car_id and 
         value as 7 vector containing xyz and qx,qy,qz,qw
         '''
@@ -635,6 +635,9 @@ class Mapper:
                 self.objpointsbuffer[-1] = np.vstack((self.objpointsbuffer[-1], track_pose_list))
             else:
                 self.objpointsbuffer[-1] = track_pose_list
+
+    def getCarposeInTrackFrame(self):
+        pass
 
     def buffer_carpose(self, center, cartype, cv_img_depth, t_base):
         '''Populates a dict of each detected object with its pose.
