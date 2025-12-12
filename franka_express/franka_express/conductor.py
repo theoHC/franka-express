@@ -115,15 +115,19 @@ class Conductor(Node):
         self.current_yaw = r.as_euler('xyz')[2]
 
     async def test_pickup_car(self, req, res):
+        carID = 2
+
         Joint = self.interface.Planner.readyConfig
+        
         await self.interface.Planner.planPathToConfig(
             Joint,
-            execImmediately=True
+            execImmediately=True,
+            vel_factor = 0.2
         )
 
         carDict = await self.mapper.scan_car_area()
-        pose = await self.railer.scan_for_car(1, carDict[1])
-        await self.railer.pickup_car(pose, self.railer.carMeasurements[1])
+        pose = await self.railer.scan_for_car(carID, carDict[carID])
+        await self.railer.pickup_car(pose, self.railer.carMeasurements[carID])
 
         return res
 
@@ -197,7 +201,8 @@ class Conductor(Node):
         Joint = self.interface.Planner.readyConfig
         await self.interface.Planner.planPathToConfig(
             Joint,
-            execImmediately=True
+            execImmediately=True,
+            vel_factor=.2
         )
 
         _, trackPose = await self.mapper.Yolo_Scan_Scene()
