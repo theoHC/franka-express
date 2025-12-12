@@ -269,14 +269,14 @@ class Railer:
         # Lift slightly
         lifted_pose = deepcopy(bogie_pose_st)
         lifted_pose.pose.position.z += lift_height
-        await self.cartesian_move(lifted_pose.pose)
+        await self.cartesian_move(lifted_pose.pose, vel_factor=0.05)
 
         await self.gripper_set(self.BOGIE_WIDTH)
 
         #add pause
         sleep(.5)
         # Set back down
-        await self.cartesian_move(bogie_pose_st.pose)
+        await self.cartesian_move(bogie_pose_st.pose, vel_factor=0.05)
         sleep(.5)
 
         # add pause
@@ -406,10 +406,10 @@ class Railer:
         await self.interface.Planner.planPathToPoseMsg(
             pose, execImmediately=True, vel_factor=0.13)
 
-    async def cartesian_move(self, pose: Pose):
+    async def cartesian_move(self, pose: Pose, vel_factor=0.13):
         """Execute a cartesian (straight-line) move."""
         await self.interface.Planner.planCartesianPath(
-            [pose], execImmediately=True, orientation=True, vel_factor=0.13)
+            [pose], vel_factor, execImmediately=True, orientation=True)
 
     async def gripper_open(self):
         """Open gripper fully."""
