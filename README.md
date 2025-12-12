@@ -48,7 +48,7 @@ A service call that does the following:
 19. Move forward to flip the switch, thus running the locomotive
 
 The package includes a launch file `pickplace.launch.py` that runs the full demo.
----
+```
 ## Repository Structure
 ├── ArucoTracker
 │   ├── aruco_tracker
@@ -84,7 +84,7 @@ The package includes a launch file `pickplace.launch.py` that runs the full demo
     │   ├── resource
     │   └── test
     └── README.md
-
+```
 ## Testing
 
 ```bash
