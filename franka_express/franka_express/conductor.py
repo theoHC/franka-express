@@ -87,6 +87,8 @@ class Conductor(Node):
 
         self.create_service(Empty, '/test_orientation', self.test_orientation_callback, callback_group=self.cbgroup)
 
+        self.create_service(Empty, '/pickup_car', self.test_pickup_car, callback_group=self.cbgroup)
+
         self.create_service(Empty,
                             '/test_switch',
                             self.test_switch,
@@ -111,6 +113,20 @@ class Conductor(Node):
         quat = self.mapper.QuatFromLongEdge(results)
         r = R.from_quat(quat)
         self.current_yaw = r.as_euler('xyz')[2]
+
+    async def test_pickup_car(self, req, res):
+        Joint = self.interface.Planner.readyConfig
+        await self.interface.Planner.planPathToConfig(
+            Joint,
+            execImmediately=True
+        )
+
+        carDict = await self.mapper.scan_car_area()
+        while True:
+            pose = await self.railer.scan_for_car(1, carDict[1])
+            await self.railer.pickup_car(pose, self.railer.carMeasurements[1])
+
+        return res
 
     async def test_orientation_callback(self, req, res):
 
@@ -176,7 +192,7 @@ class Conductor(Node):
     #     self.interface.scene.LoadScene()
     #     self.set_scene.cancel()
 
-    async def doTrainStuff(self, request, response):
+    async def doTrainStuff(self, req, res):
         """Service callback to run the complete activity of the project."""
         self.get_logger().info("starting to do train stuff")
         Joint = self.interface.Planner.readyConfig
@@ -185,15 +201,14 @@ class Conductor(Node):
             execImmediately=True
         )
 
-        _, trackPose, trackLen = await self.mapper.Yolo_Scan_Scene()
-        # return response
+        _, trackPose = await self.mapper.Yolo_Scan_Scene()
         car_dict = await self.mapper.scan_car_area()
         self.get_logger().info(f'car dict is {car_dict}')
-        await self.railer.rail(car_dict, trackPose, trackLen)
+        await self.railer.rail(car_dict, trackPose)
         # After all the track are railed and coupled
         # Call Throw Switch in railer
         # Going to add a coupler function here
-        return response
+        return res
 
     async def scanscene_callback(self, req, res):
         """Testing function to initiate the scanning of the car"""
