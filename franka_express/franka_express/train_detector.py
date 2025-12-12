@@ -227,29 +227,27 @@ class TrainDetector(Node):
                 # fill and mark the largest contour, draw its centroid
                 largest_cnt = max(sortedContours, key=cv.contourArea)
                 if np.array_equal(cnt, largest_cnt):
+                    # Get minimum area rectangle
+                    rect = cv.minAreaRect(largest_cnt)
+                    (cx, cy), _, _ = rect
+
                     # semi-transparent fill (green)
                     overlay = edge_colored.copy()
                     cv.drawContours(overlay, [cnt], -1, (0, 255, 0), thickness=cv.FILLED)
                     cv.addWeighted(overlay, 0.4, edge_colored, 0.6, 0, edge_colored)
 
-                    # compute centroid
-                    M = cv.moments(cnt)
-                    if M.get('m00', 0) != 0:
-                        cx = int(M['m10'] / M['m00'])
-                        cy = int(M['m01'] / M['m00'])
+                    # draw centroid marker and a small circle
+                    cv.drawMarker(edge_colored, (int(cx), int(cy)), (255, 255, 255), markerType=cv.MARKER_CROSS, markerSize=18, thickness=2)
+                    cv.circle(edge_colored, (int(cx), int(cy)), 6, (255, 0, 0), -1)
 
-                        # draw centroid marker and a small circle
-                        cv.drawMarker(edge_colored, (cx, cy), (255, 255, 255), markerType=cv.MARKER_CROSS, markerSize=18, thickness=2)
-                        cv.circle(edge_colored, (cx, cy), 6, (255, 0, 0), -1)
-
-                        # label coordinates
-                        cv.putText(edge_colored, f"{cx},{cy}", (cx + 10, cy - 10),
-                                   cv.FONT_HERSHEY_SIMPLEX, 0.5, (255, 255, 255), 1, cv.LINE_AA)
+                    # label coordinates
+                    cv.putText(edge_colored, f"{int(cx)},{int(cy)}", (int(cx) + 10, int(cy) - 10),
+                            cv.FONT_HERSHEY_SIMPLEX, 0.5, (255, 255, 255), 1, cv.LINE_AA)
 
 
         cv.imshow("Depth Mask Edges", edge_colored)
 
-        return masked_depth, edge, (cx,cy)
+        return masked_depth, edge, (int(cx), int(cy))
     
 def main(args=None):
     rclpy.init(args=args)
