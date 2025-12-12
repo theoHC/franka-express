@@ -13,29 +13,29 @@ class CalibrationPublisher(Node):
 
         # Transform parameters (from your static_transform_publisher arguments)
         # Robot by MSR Room Calibration
-        # self.translation = {
-        #     'x': 0.06132081236833961,
-        #     'y': 0.0015440741788427944,
-        #     'z': -0.05168100301418838
-        # }
-        # self.rotation = {
-        #     'x': -0.012635254537693045,
-        #     'y': -0.7011918990817352,
-        #     'z': 0.003944272479216695,
-        #     'w': 0.7128497132772991
-        # }
-        # Robot by Bathroom Calibration
         self.translation = {
-            'x': 0.049458,
-            'y': 0.018737,
-            'z': -0.047898
+            'x': 0.050558,
+            'y': 0.018933,
+            'z': -0.049196
         }
         self.rotation = {
-            'x':  0.008827,
-            'y': -0.702255,
-            'z': -0.006788,
-            'w':  0.711838
+            'x': -0.001211,
+            'y': -0.694999,
+            'z': 0.002439,
+            'w': 0.719005
         }
+        # Robot by Bathroom Calibration
+        # self.translation = {
+        #     'x': 0.049458,
+        #     'y': 0.018737,
+        #     'z': -0.047898
+        # }
+        # self.rotation = {
+        #     'x':  0.008827,
+        #     'y': -0.702255,
+        #     'z': -0.006788,
+        #     'w':  0.711838
+        # }
         self.parent_frame = 'fer_hand_tcp'
         self.child_frame = 'camera_link'
 
