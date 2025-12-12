@@ -25,31 +25,40 @@ class TrackDetector:
 
 
     def detect_track(self, img, debug: bool = False):
+
+        # Skelotonize the track
         skeleton, _ = self.get_track_skeleton(img)
-        raw_rails = self.get_bright_rails_mask(img)
-        filtered_rails, skel_dist = self.filter_by_skeleton_distance(raw_rails, skeleton)
-        final_rails = self.filter_contours_by_area(filtered_rails)
-        rail_binary = self.create_rail_binary_mask(final_rails, skel_dist)
-        rail_centerline, dilated = self.get_rail_centerline(rail_binary)
-        curves = self.get_centerline_xy(rail_centerline)
+
+        skeletonimg = img.copy()
+
+        skeletonimg[skeleton == 255] = (255, 0, 0)
+
+        # raw_rails = self.get_bright_rails_mask(img)
+        # filtered_rails, skel_dist = self.filter_by_skeleton_distance(raw_rails, skeleton)
+        # final_rails = self.filter_contours_by_area(filtered_rails)
+        # rail_binary = self.create_rail_binary_mask(final_rails, skel_dist)
+        # rail_centerline, dilated = self.get_rail_centerline(rail_binary)
+
+        # rail_centerline, dilated = self.get_rail_centerline(skeleton)
+        curves = self.get_centerline_xy(skeleton)
 
         if debug:
             debug_info = {
                 "skeleton": skeleton,
-                "raw_rails": raw_rails,
-                "filtered_rails": filtered_rails,
-                "final_rails": final_rails,
-                "rail_binary": rail_binary,
-                "rail_centerline": rail_centerline,
+                # "raw_rails": raw_rails,
+                # "filtered_rails": filtered_rails,
+                # "final_rails": final_rails,
+                # "rail_binary": rail_binary,
+                # "rail_centerline": rail_centerline,
             }
-            return curves, debug_info
+            return curves, debug_info, skeletonimg
 
         return curves
         
     def visualize(self, img):
         flip_img = cv.flip(img, 0)
 
-        curves, debug_data = self.detect_track(flip_img, debug=True)
+        curves, debug_data, skeletonimg = self.detect_track(flip_img, debug=True)
 
         vis_img = flip_img.copy()
 
@@ -66,6 +75,7 @@ class TrackDetector:
         combined = np.hstack((flip_img, vis_img))
 
         cv.imshow("Track Detector", combined)
+        cv.imshow("Skeleton", skeletonimg)
         if cv.waitKey(1) == ord('q'):
             exit()
 
@@ -180,20 +190,6 @@ class TrackDetector:
     # --- Geometry & Splines ---
 
     #### Citation AI
-    def segment_skeleton_at_junctions(self, skeleton: np.ndarray):
-        """Breaks skeleton into segments based on intersection points."""
-        kernel = np.ones((3, 3), np.uint8)
-        kernel[1, 1] = 0
-        neighbor_count = cv.filter2D((skeleton > 0).astype(np.uint8), -1, kernel)
-        junctions = (neighbor_count >= 3) & (skeleton > 0)
-        junction_mask = cv.dilate(junctions.astype(np.uint8) * 255, np.ones((3, 3), np.uint8))
-        
-        segments = skeleton.copy()
-        segments[junction_mask > 0] = 0
-        num_labels, labels = cv.connectedComponents(segments)
-        return segments, labels, num_labels - 1
-
-
     def remove_border_pixels(self, img, border=20):
         """
         Sets a border of width `border` to zero so edge artifacts are removed.
@@ -206,94 +202,4 @@ class TrackDetector:
         return img
 
     
-    def order_segment_points(self, labels, label_id):
-        """Sorts pixels in a line segment from one end to the other."""
-        ys, xs = np.where(labels == label_id)
-        if len(xs) < 5: return None
-        points = np.column_stack((xs, ys))
-        
-        # Start at the point with minimum 
-        start_idx = np.argmin(xs)
-        ordered = [points[start_idx]]
-        remaining = set(range(len(points))) - {start_idx}
-        
-        while remaining:
-            last = ordered[-1]
-            # Nearest neighbor search
-            remaining_list = list(remaining)
-            pts_remaining = points[remaining_list]
-            dists = np.sum((pts_remaining - last)**2, axis=1)
-            min_idx = np.argmin(dists)
-            
-            if dists[min_idx] > 100: # Distance threshold squared around 10 pixels
-                break
-                
-            nearest_idx = remaining_list[min_idx]
-            ordered.append(points[nearest_idx])
-            remaining.remove(nearest_idx)
-            
-        return np.array(ordered) if len(ordered) > 10 else None
-
-    def process_centerline_to_tfs(self, centerline_mask):
-        """Converts centerline image to list of poses via spline fitting."""
-        _, labels, num_segments = self.segment_skeleton_at_junctions(centerline_mask)
-        all_tfs = []
-        all_spline_curves = []
-
-        for label_id in range(1, num_segments + 1):
-            points = self.order_segment_points(labels, label_id)
-            if points is None: continue
-
-            # Fit Spline
-            try:
-                # Downsample for speed and smoothness
-                step = max(1, len(points) // 50)
-                d_points = points[::step]
-                if len(d_points) < 4: continue
-                
-                tck, _ = splprep([d_points[:, 0], d_points[:, 1]], s=len(d_points)*2, k=3)
-                
-                # Visualize curve
-                u_fine = np.linspace(0, 1, 200)
-                x_fine, y_fine = splev(u_fine, tck)
-                curve_points = np.vstack((x_fine, y_fine)).T.astype(np.int32).reshape((-1, 1, 2))
-                all_spline_curves.append(curve_points)
-
-                # Sample Equidistant Poses
-                tf_points, tf_angles = self.sample_spline_equidistant(tck)
-                for (x, y), theta in zip(tf_points, tf_angles):
-                    all_tfs.append((x, y, theta))
-            except Exception as e:
-                # Spline fitting failed for this segment
-                continue
-                
-        return all_tfs, labels, all_spline_curves
-
-    def sample_spline_equidistant(self, tck, num_samples=1000):
-        """Walks along the spline to generate evenly spaced points."""
-        u_fine = np.linspace(0, 1, num_samples)
-        x_fine, y_fine = splev(u_fine, tck)
-        dx, dy = np.diff(x_fine), np.diff(y_fine)
-        distances = np.sqrt(dx**2 + dy**2)
-        cumulative = np.concatenate([[0], np.cumsum(distances)])
-        total_length = cumulative[-1]
-
-        sampled_points, sampled_angles = [], []
-        target_dist = 0
-        
-        while target_dist <= total_length:
-            idx = np.searchsorted(cumulative, target_dist)
-            idx = min(idx, len(x_fine) - 2)
-            
-            # Position
-            sampled_points.append((x_fine[idx], y_fine[idx]))
-            
-            # Orientation (Tangent)
-            angle = np.arctan2(dy[min(idx, len(dy)-1)], dx[min(idx, len(dx)-1)])
-            sampled_angles.append(angle)
-            
-            target_dist += self.cfg.marker_step
-            
-        return sampled_points, sampled_angles
-
     ## End Citation
