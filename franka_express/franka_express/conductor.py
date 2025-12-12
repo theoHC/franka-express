@@ -122,9 +122,8 @@ class Conductor(Node):
         )
 
         carDict = await self.mapper.scan_car_area()
-        while True:
-            pose = await self.railer.scan_for_car(1, carDict[1])
-            await self.railer.pickup_car(pose, self.railer.carMeasurements[1])
+        pose = await self.railer.scan_for_car(1, carDict[1])
+        await self.railer.pickup_car(pose, self.railer.carMeasurements[1])
 
         return res
 
