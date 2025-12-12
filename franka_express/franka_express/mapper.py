@@ -260,7 +260,7 @@ class Mapper:
 
         trackPose, _ = await self.scanTrack(isFinal=True)
 
-        BaseFrameTrackPose = await self.goToPointRelToPose(LocoPose, 'loco', .4, -.065, .4)
+        BaseFrameTrackPose = await self.goToPointRelToPose(LocoPose, 'loco', .4, -.045, .4)
 
         self.trackBaseRot = -1 * R.from_quat([BaseFrameTrackPose.pose.orientation.x,
                                 BaseFrameTrackPose.pose.orientation.y,

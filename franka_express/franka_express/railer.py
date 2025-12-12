@@ -73,7 +73,7 @@ class Railer:
             track_offset = trackDistances[i] #trackLen * track_fraction
             track_pose_st = self.build_track_pose(track_offset, car_info)
             await self.place_car_on_track(car_id=car_id, track_pose_st=track_pose_st)
-
+            return
             # Seat the bogies on the rails
             await self.seat_bogies(track_pose_st, car_id)
 
@@ -178,7 +178,7 @@ class Railer:
             execImmediately=True
         )
 
-        base_pose_st.pose.position.x -= .0105
+        # base_pose_st.pose.position.x -= .0105
 
         # Move to position above track first
         pre_dropoff = deepcopy(base_pose_st)
@@ -264,7 +264,6 @@ class Railer:
         # Transform to base frame
         outpose:PoseStamped = self.conductor.tf_buffer.transform(bogie_pose, 'base')
         outpose.pose.position.z = .044 + self.GRIPPER_OFFSET
-        outpose.pose.position.x -= .01
         
         return outpose
 
