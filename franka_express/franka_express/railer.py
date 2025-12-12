@@ -73,7 +73,6 @@ class Railer:
             await self.place_car_on_track(
                 car_id=car_id,
                 track_pose_st=track_pose_st)
-            return
             # Seat the bogies on the rails
             await self.seat_bogies(track_pose_st, car_id)
 
