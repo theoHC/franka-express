@@ -9,6 +9,7 @@ import cv2 as cv
 from cv_bridge import CvBridge
 
 from franka_express.track_detector import TrackDetector
+from franka_express.train_detector import get_depth_center
 
 from geometry_msgs.msg import Point, Pose, PoseStamped, Quaternion, Transform
 
@@ -172,7 +173,7 @@ class Mapper:
         # Move to car staging area pose
         car_staging_pose = Pose()
         car_staging_pose.position.x = 0.0
-        car_staging_pose.position.y = -0.4  # this is a guess
+        car_staging_pose.position.y = 0.4  # this is a guess
         car_staging_pose.position.z = 0.44  # Same height as ready
         car_staging_pose.orientation = Quaternion(x=1.0, y=0.0, z=0.0, w=0.0)
         await self.interface.Planner.planPathToPoseMsg(
@@ -279,10 +280,10 @@ class Mapper:
              BaseFrameTrackPose.pose.orientation.w]
              ).as_euler('zxy', degrees=False)[0]
 
-        trackPose, _ = await self.scanTrack(isFinal=True)
+        trackPose, _ = await self.scanTrack(isFinal=False)
 
         BaseFrameTrackPose = await self.goToPointRelToPose(
-            LocoPose, 'loco', .4, -.05, .4)
+            trackPose, 'track', 0.0, -.05, .3)
 
         self.trackBaseRot = -1 * R.from_quat(
             [BaseFrameTrackPose.pose.orientation.x,
