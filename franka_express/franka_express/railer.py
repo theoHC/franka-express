@@ -306,8 +306,8 @@ class Railer:
         planning_board_height = 0.0193
         switch_offset_negy = 0.038  # y distance to lower part of box
         switch_offset_posy = 0.051  # y distance to upper part of box
-        switch_lower_height = 0.045 + planning_board_height
-        switch_upper_height = 0.055 + planning_board_height
+        switch_lower_height = 0.048 + planning_board_height
+        switch_upper_height = 0.061 + planning_board_height
 
         waypoints = []
 
@@ -334,12 +334,12 @@ class Railer:
             execImmediately=True
         )
         # Now we plan cartesian path to just below the switch if its in FWD
-        z_diff = switch_upper_height - switch_lower_height
+        z_diff = switch_upper_height - switch_lower_height + self.GRIPPER_OFFSET
         # The direction will be in the y, can ensure that with placement
         y_diff = (switch_pose.position.y + switch_offset_posy) - (switch_pose.position.y - switch_offset_negy)
         # slice each into 10 points
         start_y = switch_pose.position.y - switch_offset_negy
-        start_z = switch_lower_height
+        start_z = switch_lower_height + self.GRIPPER_OFFSET
         for i in range(1, 10):
             dy = y_diff*(i/10)
             dz = z_diff*(i/10)
@@ -368,7 +368,7 @@ class Railer:
         start_flippingPose = Pose()
         start_flippingPose.position.x = switch_pose.position.x - 0.025
         start_flippingPose.position.y = start_y
-        start_flippingPose.position.z = start_z + 0.02  # to avoid the switch when moving down
+        start_flippingPose.position.z = start_z + self.GRIPPER_OFFSET# to avoid the switch when moving down
         start_flippingPose.orientation.x = 1.0
         start_flippingPose.orientation.y = 0.0
         start_flippingPose.orientation.z = 0.0
@@ -376,11 +376,13 @@ class Railer:
         # Close the grippers
         await self.gripper_set(0.0)
         self.conductor.get_logger().info('moving to flipping pose')
+        self.conductor.get_logger().info(f'flipping pose is {start_flippingPose}')
         await self.interface.Planner.planCartesianPath(
             [start_flippingPose],
             execImmediately=True,
             orientation=True
         )
+        sleep(3)
         self.conductor.get_logger().info("Flipping the switch")
         await self.interface.Planner.planCartesianPath(
             waypoints,
