@@ -1,32 +1,39 @@
 """Handle mapping stage."""
+
+import math
 from enum import Enum, auto
+from pathlib import Path
+
+import cv2 as cv
+
+from cv_bridge import CvBridge
+
+from franka_express.track_detector import TrackDetector
+
+from geometry_msgs.msg import Point, Pose, PoseStamped, Quaternion, Transform
+
+from message_filters import ApproximateTimeSynchronizer, Subscriber
+
+import numpy as np
+
 import rclpy
+from rclpy import spin_once
 from rclpy.node import Node
-from rclpy.callback_groups import MutuallyExclusiveCallbackGroup
+
+from scipy.spatial.transform import Rotation as R
+
+from sensor_msgs.msg import CameraInfo, Image
+
 from tf2_geometry_msgs import do_transform_pose
-from tf2_ros import LookupException, ConnectivityException, ExtrapolationException
+
+from tf2_ros import ConnectivityException, LookupException
+from tf2_ros.static_transform_broadcaster import StaticTransformBroadcaster
 from tf2_ros.transform_broadcaster import (
     TransformBroadcaster,
     TransformStamped,
 )
-from tf2_ros.static_transform_broadcaster import StaticTransformBroadcaster
-from rclpy import spin_once
-from geometry_msgs.msg import Point, Quaternion, Transform, Pose, PoseStamped, PointStamped
-import numpy as np
-from cv_bridge import CvBridge
-import cv2 as cv
-import os
-from pathlib import Path
+
 from ultralytics import YOLO
-from sensor_msgs.msg import Image, CameraInfo
-from message_filters import ApproximateTimeSynchronizer, Subscriber
-
-from franka_express.track_detector import TrackDetector
-
-import math
-from scipy.spatial.transform import Rotation as R
-
-from time import sleep
 
 class State(Enum):
     Idle = auto(),
