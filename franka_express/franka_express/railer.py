@@ -97,11 +97,12 @@ class Railer:
         
         """
         scan_height = 0.4
+        scan2_height = 0.3
 
         scan_pose = Pose()
         scan_pose.orientation = self.DOWN_QUAT
         scan_pose.position = Point(
-            x=approx_location[0] - .075,
+            x=approx_location[0] - .08,
             y=approx_location[1],
             z=scan_height
         )
@@ -111,6 +112,17 @@ class Railer:
 
         # Use vision to get precise car pose
         reported_pose: Pose = self.conductor.mapper.Yolo_Scan_Car(car_id)
+
+        scan_pose_2 = deepcopy(reported_pose)
+
+        scan_pose_2.orientation = self.DOWN_QUAT
+        scan_pose_2.position.x -= .06
+        scan_pose_2.position.z = scan2_height
+
+        await self.move_to_pose(scan_pose_2)
+
+        reported_pose: Pose = self.conductor.mapper.Yolo_Scan_Car(car_id)
+
         reported_pose.position.z += self.GRIPPER_OFFSET
 
         self.conductor.get_logger().info(f'Car detected with orientation {reported_pose.orientation}')
@@ -144,7 +156,7 @@ class Railer:
         # # Grab the car
         await self.gripper_set(car_info['width'])
         # Lift back up
-        await self.cartesian_move(pre_pickup_pose)
+        # await self.cartesian_move(pre_pickup_pose)
 
     # -------------------------------------------------------------------------
     # Placing car on track

@@ -88,6 +88,6 @@ def generate_launch_description():
                 'align_depth.enable': 'true'
             }.items()
         )
-    )#align_depth.enable <- if we need the realsense itself to align frames in time
+    )
 
     return description

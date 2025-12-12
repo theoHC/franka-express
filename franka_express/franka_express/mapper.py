@@ -2,7 +2,6 @@
 from enum import Enum, auto
 import rclpy
 from rclpy.node import Node
-from rclpy.callback_groups import MutuallyExclusiveCallbackGroup
 from tf2_geometry_msgs import do_transform_pose
 from tf2_ros import LookupException, ConnectivityException, ExtrapolationException
 from tf2_ros.transform_broadcaster import (
@@ -11,7 +10,7 @@ from tf2_ros.transform_broadcaster import (
 )
 from tf2_ros.static_transform_broadcaster import StaticTransformBroadcaster
 from rclpy import spin_once
-from geometry_msgs.msg import Point, Quaternion, Transform, Pose, PoseStamped, PointStamped
+from geometry_msgs.msg import Point, Quaternion, Transform, Pose, PoseStamped
 import numpy as np
 from cv_bridge import CvBridge
 import cv2 as cv
@@ -50,8 +49,6 @@ class Mapper:
         self.delay_scene = self.node.create_timer(6.0, self.set_scene)
         self.bridge = CvBridge()
 
-        self.train_cars_dict = {} # What will be sent to railer
-        self.results_for_averaging = []
         # Declare a ROS parameter for confidence threshold
         self.node.declare_parameter('confidence', 0.6)  # default 0.7
         self.confidence = self.node.get_parameter('confidence').get_parameter_value().double_value
@@ -64,6 +61,13 @@ class Mapper:
         self.node.get_logger().info(f"Loading YOLO model: {model_path}")
         self.model = YOLO(str(model_path))
 
+        self.color_sub = self.node.create_subscription(
+            CameraInfo,
+            '/camera/camera/color/camera_info',
+            self.info_callback,
+            10
+        )
+
         self.depth_sub = Subscriber(
             node,
             Image,
@@ -73,12 +77,6 @@ class Mapper:
             node,
             Image,
             '/camera/camera/color/image_raw',
-        )
-        self.color_sub = self.node.create_subscription(
-            CameraInfo,
-            '/camera/camera/color/camera_info',
-            self.info_callback,
-            10
         )
         # Sync the topics
         self.ts = ApproximateTimeSynchronizer([self.depth_sub, self.image_sub],
