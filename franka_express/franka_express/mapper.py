@@ -260,7 +260,7 @@ class Mapper:
 
         trackPose, _ = await self.scanTrack(isFinal=True)
 
-        BaseFrameTrackPose = await self.goToPointRelToPose(LocoPose, 'loco', .4, -.05, .4)
+        BaseFrameTrackPose = await self.goToPointRelToPose(LocoPose, 'loco', .4, -.05, .25)
 
         self.trackBaseRot = -1 * R.from_quat([BaseFrameTrackPose.pose.orientation.x,
                                 BaseFrameTrackPose.pose.orientation.y,
@@ -394,20 +394,15 @@ class Mapper:
             # self.node.get_logger().info('still looking for scans')
             # self.node.get_logger().info(f'obj points buffer is {self.getLenOfOPB()}')
 
-        keysToPop = []
-
+        pose = None
         self.node.get_logger().info(f'output dict is {self.objpointsbuffer}')
         for key, plist in self.objpointsbuffer.items():
             # Pick the first quaternion and use that in pose
             self.node.get_logger().info('Looping through dict')
             #Ignore everything that isn't the car we want
-            if key != car :
-                keysToPop.append(key)
-            else:
+            if key == car :
                 pose = self.carloc_averager(plist)
-        
-        for key in keysToPop:
-            self.objpointsbuffer.pop(key, None)
+                break
 
         reportedTransform = TransformStamped()
         reportedTransform.header.stamp = self.node.get_clock().now().to_msg()

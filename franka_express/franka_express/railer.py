@@ -37,7 +37,7 @@ class Railer:
         self.interface = interface
 
         self.carMeasurements = {
-            1: self.genCarInfo(.029, .049, .03, .0182, 0.048, True, 0.011, 0.03, 0.0),  # 40 ft reefer
+            1: self.genCarInfo(.029, .045, .03, .0182, 0.048, True, 0.011, 0.03, 0.0),  # 40 ft reefer
             2: self.genCarInfo(.0305, .044/2, .01, .0191, 0.055, True, 0.011, 0.03, 0.0),  # nyc caboose
         }
 
@@ -73,7 +73,6 @@ class Railer:
             track_offset = trackDistances[i] #trackLen * track_fraction
             track_pose_st = self.build_track_pose(track_offset, car_info)
             await self.place_car_on_track(car_id=car_id, track_pose_st=track_pose_st)
-            return
             # Seat the bogies on the rails
             await self.seat_bogies(track_pose_st, car_id)
 
@@ -143,8 +142,7 @@ class Railer:
         await self.cartesian_move(pickup_pose)
  
         # # Grab the car
-        # await self.gripper_set(car_info['width'])
-        sleep(1)
+        await self.gripper_set(car_info['width'])
         # Lift back up
         await self.cartesian_move(pre_pickup_pose)
 
@@ -233,15 +231,13 @@ class Railer:
         lifted_pose.pose.position.z += lift_height
         await self.cartesian_move(lifted_pose.pose)
 
-        await self.gripper_set(self.BOGIE_WIDTH - .0085)
+        await self.gripper_set(self.BOGIE_WIDTH - .005)
 
         #add pause
-        for i in range(5):
-            rclpy.spin_once(self.conductor, timeout_sec=0.1)
+        sleep(.5)
         # Set back down
         await self.cartesian_move(bogie_pose_st.pose)
-        for i in range(5):
-            rclpy.spin_once(self.conductor, timeout_sec=0.1)
+        sleep(.5)
 
         #add pause
         # Release
@@ -254,9 +250,9 @@ class Railer:
 
         # Calculate X offset based on front or back
         if front:
-            x_offset = (car_info['length'] - car_info['bogieLength'] / 2) + car_info['bias']
+            x_offset = (car_info['length'])
         else:
-            x_offset = -(car_info['length'] + car_info['bogieLength'] / 2) + car_info['bias']
+            x_offset = -(car_info['length'])
 
         bogie_pose.pose.position.x += x_offset
         bogie_pose.pose.position.z -= (car_info['carHeight'] + car_info['bogieHeight'])
