@@ -26,15 +26,15 @@ class CalibrationPublisher(Node):
         # }
         # Robot by Bathroom Calibration
         self.translation = {
-            'x': 0.007079,
-            'y': 0.020250,
-            'z': -0.046742
+            'x': 0.049458,
+            'y': 0.018737,
+            'z': -0.047898
         }
         self.rotation = {
-            'x':  0.007079,
-            'y': -0.703700,
-            'z': -0.000691,
-            'w':  0.710462
+            'x':  0.008827,
+            'y': -0.702255,
+            'z': -0.006788,
+            'w':  0.711838
         }
         self.parent_frame = 'fer_hand_tcp'
         self.child_frame = 'camera_link'
