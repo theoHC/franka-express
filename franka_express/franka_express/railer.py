@@ -35,16 +35,34 @@ class Railer:
         self.interface = interface
 
         self.carMeasurements = {
-            1: self.genCarInfo(.029, .049, .03, .0182, 0.048, True, 0.011, 0.03, 0.0),  # 40 ft reefer
-            2: self.genCarInfo(.0305, .044/2, .01, .0191, 0.055, True, 0.011, 0.03, 0.0),  # nyc caboose
+            1: self.genCarInfo(
+                .029,
+                .049,
+                .03,
+                .0182,
+                0.048,
+                True,
+                0.011,
+                0.03,
+                0.0),  # 40 ft reefer
+            2: self.genCarInfo(
+                .0305,
+                .044/2,
+                .01,
+                .0191,
+                0.055,
+                True,
+                0.011,
+                0.03,
+                0.0),  # nyc caboose
         }
 
     async def rail(self, cars, trackFrame: str):
         """
         Rail cars onto track.
-        
+
         Given the approximate location of each car, find its exact location,
-        pick it up, put it on a designated spot on the track, and align its bogies
+        pick it up, put it on a designated spot on the track, and align bogies
         with the rails.
 
         Args:
@@ -68,9 +86,11 @@ class Railer:
             await self.pickup_car(car_pose, car_info) 
 
             # Move car to track position
-            track_offset = trackDistances[i] #trackLen * track_fraction
+            track_offset = trackDistances[i]  # trackLen * track_fraction
             track_pose_st = self.build_track_pose(track_offset, car_info)
-            await self.place_car_on_track(car_id=car_id, track_pose_st=track_pose_st)
+            await self.place_car_on_track(
+                car_id=car_id,
+                track_pose_st=track_pose_st)
             return
             # Seat the bogies on the rails
             await self.seat_bogies(track_pose_st, car_id)
@@ -78,7 +98,7 @@ class Railer:
             i += 1
 
     # -------------------------------------------------------------------------
-    # Scanning 
+    # Scanning
 
     async def scan_for_car(self, car_id: int, approx_location: np.ndarray) -> Pose:
         """
@@ -92,8 +112,7 @@ class Railer:
         ----
             car_id: Number correspoinding with the car being scanned for
             approx_location: numpy array containing the approximate x, y, and z coords
-            of the 
-        
+            of the
         """
         scan_height = 0.4
 
@@ -105,16 +124,17 @@ class Railer:
             z=scan_height
         )
 
-        self.conductor.get_logger().info(f'Moving to scan pose at ({scan_pose.position.x}, {scan_pose.position.y})')
+        self.conductor.get_logger().info(
+            f'Moving to scan pose at ({scan_pose.position.x}, {scan_pose.position.y})')
         await self.move_to_pose(scan_pose)
 
         # Use vision to get precise car pose
         reported_pose: Pose = self.conductor.mapper.Yolo_Scan_Car(car_id)
         reported_pose.position.z += self.GRIPPER_OFFSET
 
-        self.conductor.get_logger().info(f'Car detected with orientation {reported_pose.orientation}')
+        self.conductor.get_logger().info(
+            f'Car detected with orientation {reported_pose.orientation}')
         return reported_pose
-
 
     # Picking up the car
 
@@ -137,9 +157,10 @@ class Railer:
         pickup_pose = deepcopy(car_pose)
         pickup_pose.position.z = self.CAR_PICKUP_HEIGHT
 
-        self.conductor.get_logger().info(f'Lowering to pickup height: {pickup_pose.position.z}')
+        self.conductor.get_logger().info(
+            f'Lowering to pickup height: {pickup_pose.position.z}')
         await self.cartesian_move(pickup_pose)
- 
+
         # # Grab the car
         # await self.gripper_set(car_info['width'])
         sleep(1)
@@ -158,7 +179,8 @@ class Railer:
         pose_st.pose.position.z = -1 * car_info['placeHeight']
         pose_st.pose.orientation = Quaternion(x=0.0, y=0.0, z=0.0, w=1.0)
 
-        self.conductor.get_logger().info(f'Built track pose with offset {track_offset}')
+        self.conductor.get_logger().info(
+            f'Built track pose with offset {track_offset}')
         return pose_st
 
     async def place_car_on_track(self, car_id,  track_pose_st: PoseStamped):
@@ -182,7 +204,8 @@ class Railer:
         pre_dropoff = deepcopy(base_pose_st)
         pre_dropoff.pose.position.z += 0.2
 
-        self.conductor.get_logger().info('Moving to pre-dropoff position above track')
+        self.conductor.get_logger().info(
+            'Moving to pre-dropoff position above track')
         await self.move_to_pose(pre_dropoff.pose)
 
         # Lower to place position
@@ -204,13 +227,19 @@ class Railer:
     async def seat_bogies(self, track_pose_st: PoseStamped, car_id: int):
         """Seat both bogies on the rails with a lift-and-place motion."""
         # Front bogie
-        front_bogie_pose = await self.get_bogie_pose(track_pose_st, car_id, front=True)
-        self.conductor.get_logger().info(f'Seating front bogie at {front_bogie_pose.pose.position}')
+        front_bogie_pose = await self.get_bogie_pose(
+            track_pose_st, car_id, front=True)
+
+        self.conductor.get_logger().info(
+            f'Seating front bogie at {front_bogie_pose.pose.position}')
         await self.seat_single_bogie(front_bogie_pose)
 
         # Back bogie
-        back_bogie_pose = await self.get_bogie_pose(track_pose_st, car_id, front=False)
-        self.conductor.get_logger().info(f'Seating back bogie at {back_bogie_pose.pose.position}')
+        back_bogie_pose = await self.get_bogie_pose(
+            track_pose_st, car_id, front=False)
+
+        self.conductor.get_logger().info(
+            f'Seating back bogie at {back_bogie_pose.pose.position}')
         await self.seat_single_bogie(back_bogie_pose)
 
         back_bogie_pose.pose.position.z = 0.2
@@ -233,7 +262,7 @@ class Railer:
 
         await self.gripper_set(self.BOGIE_WIDTH - .0085)
 
-        #add pause
+        # add pause
         for i in range(5):
             rclpy.spin_once(self.conductor, timeout_sec=0.1)
         # Set back down
@@ -241,7 +270,7 @@ class Railer:
         for i in range(5):
             rclpy.spin_once(self.conductor, timeout_sec=0.1)
 
-        #add pause
+        # add pause
         # Release
         await self.gripper_set(0.06)
 
@@ -260,21 +289,23 @@ class Railer:
         bogie_pose.pose.position.z -= (car_info['carHeight'] + car_info['bogieHeight'])
 
         # Transform to base frame
-        outpose:PoseStamped = self.conductor.tf_buffer.transform(bogie_pose, 'base')
+        outpose: PoseStamped = self.conductor.tf_buffer.transform(
+            bogie_pose, 'base')
         outpose.pose.position.z = .044 + self.GRIPPER_OFFSET
         
         return outpose
 
     async def throw_switch(self, boxdict, SwitchFWD=True):
-        '''Takes in the pose of the bounding box.
-        Moves the bot to the initial position of the box with a dictionary retrieved from mapper
-        Moves to a pose with an offset from the switch such that moving in a single direction will hit the switch
-        Does not return anything
-        '''
+        """Take in the pose of the bounding box.
+
+        Moves the bot to the initial position of the box with a dictionary
+        Moves to a pose with an offset from the switch such that moving in a
+        single direction will hit the switch
+        """
         # Initialize hardcoded vars
         planning_board_height = 0.0193
-        switch_offset_negy = 0.038 # y distance to lower part of box
-        switch_offset_posy = 0.051 # y distance to upper part of box
+        switch_offset_negy = 0.038  # y distance to lower part of box
+        switch_offset_posy = 0.051  # y distance to upper part of box
         switch_lower_height = 0.045 + planning_board_height
         switch_upper_height = 0.055 + planning_board_height
 
@@ -282,44 +313,41 @@ class Railer:
 
         # For testing going to just have it move to just over the switch
         switch_pose = Pose()
-        switch_array = boxdict[3] # Grabs the 7 vector value, 3 is the ID of the switch
+        switch_array = boxdict[3]  # Grabs the 7 vector value, 3 is the ID
         switch_pose.position.x = switch_array[0]
         switch_pose.position.y = switch_array[1]
         self.conductor.get_logger().info(f'Y pos is {switch_array[1]}')
         # TODO Remove 0.2 offset when done with testing
-        switch_pose.position.z = switch_array[2] + 0.1 + self.GRIPPER_OFFSET # Adding a hard code
+        switch_pose.position.z = switch_array[2] + 0.1 + self.GRIPPER_OFFSET
         switch_pose.orientation.x = 1.0
         switch_pose.orientation.y = 0.0
         switch_pose.orientation.z = 0.0
         switch_pose.orientation.w = 0.0
         # Keep the bot oriented with end effector down for now
-        # TODO Might need to rotate 90 about the z so we can push with the end effectors
         # Otherwise it could pass through the gap
-        # switch_pose.orientation.x = switch_array[3] # This likely needs to be changed
-        # switch_pose.orientation.y = switch_array[4] # 
+        # switch_pose.orientation.x = switch_array[3]
+        # switch_pose.orientation.y = switch_array[4]
         # switch_pose.orientation.z = switch_array[5]
         # switch_pose.orientation.w = switch_array[6]
         await self.interface.Planner.planPathToPoseMsg(
-            switch_pose, # In base frame, I confirmed
+            switch_pose,  # In base frame, I confirmed
             execImmediately=True
         )
         # Now we plan cartesian path to just below the switch if its in FWD
-        # going to keep the z offset for testing
-        # Create a list of 10 posiitons between the top and bottom of the switch
-        z_diff = switch_upper_height - switch_lower_height # Add an offset for the planning board
+        z_diff = switch_upper_height - switch_lower_height
         # The direction will be in the y, can ensure that with placement
         y_diff = (switch_pose.position.y + switch_offset_posy) - (switch_pose.position.y - switch_offset_negy)
         # slice each into 10 points
         start_y = switch_pose.position.y - switch_offset_negy
         start_z = switch_lower_height
-        for i in range(1,10):
+        for i in range(1, 10):
             dy = y_diff*(i/10)
             dz = z_diff*(i/10)
             # x is the same
             # Add to a list of waypoints to pass to Cartesian path
             # Will need to be poses
             way_pose = Pose()
-            way_pose.position.x = switch_pose.position.x - 0.025 # 1 cm
+            way_pose.position.x = switch_pose.position.x - 0.025  # 1 cm
             way_pose.position.y = start_y + dy
             way_pose.position.z = start_z + dz
             way_pose.orientation.x = 1.0
@@ -340,14 +368,14 @@ class Railer:
         start_flippingPose = Pose()
         start_flippingPose.position.x = switch_pose.position.x - 0.025
         start_flippingPose.position.y = start_y
-        start_flippingPose.position.z = start_z + 0.02 # to avoid the switch when moving down
+        start_flippingPose.position.z = start_z + 0.02  # to avoid the switch when moving down
         start_flippingPose.orientation.x = 1.0
         start_flippingPose.orientation.y = 0.0
         start_flippingPose.orientation.z = 0.0
         start_flippingPose.orientation.w = 0.0
-        # Close the grippers 
+        # Close the grippers
         await self.gripper_set(0.0)
-        self.conductor.get_logger().info("moving to flipping pose")
+        self.conductor.get_logger().info('moving to flipping pose')
         await self.interface.Planner.planCartesianPath(
             [start_flippingPose],
             execImmediately=True,
@@ -359,18 +387,19 @@ class Railer:
             execImmediately=True,
             orientation=True
             )
-    
 
     # -------------------------------------------------------------------------
-    # Motion 
+    # Motion
 
     async def move_to_pose(self, pose: Pose):
         """Plan and execute motion to a pose."""
-        await self.interface.Planner.planPathToPoseMsg(pose, execImmediately=True, vel_factor=0.13)
+        await self.interface.Planner.planPathToPoseMsg(
+            pose, execImmediately=True, vel_factor=0.13)
 
     async def cartesian_move(self, pose: Pose):
         """Execute a cartesian (straight-line) move."""
-        await self.interface.Planner.planCartesianPath([pose], execImmediately=True, orientation=True, vel_factor=0.13)
+        await self.interface.Planner.planCartesianPath(
+            [pose], execImmediately=True, orientation=True, vel_factor=0.13)
 
     async def gripper_open(self):
         """Open gripper fully."""
@@ -380,7 +409,6 @@ class Railer:
         """Set gripper to specific width."""
         real_width = width - 0.0145
         await self.interface.Planner.operate_gripper(width=real_width)
-
 
     # Generating Car Info
 
