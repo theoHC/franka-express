@@ -236,14 +236,14 @@ class Railer:
         await self.cartesian_move(bogie_pose_st.pose)
 
         # Grab bogie
-        await self.gripper_set(self.BOGIE_WIDTH)
+        await self.gripper_set(self.BOGIE_WIDTH + .005)
 
         # Lift slightly
         lifted_pose = deepcopy(bogie_pose_st)
         lifted_pose.pose.position.z += lift_height
         await self.cartesian_move(lifted_pose.pose)
 
-        await self.gripper_set(self.BOGIE_WIDTH - .005)
+        await self.gripper_set(self.BOGIE_WIDTH)
 
         #add pause
         sleep(.5)
@@ -267,11 +267,10 @@ class Railer:
             x_offset = -(car_info['length'])
 
         bogie_pose.pose.position.x += x_offset
-        bogie_pose.pose.position.z -= (car_info['carHeight'] + car_info['bogieHeight'])
 
         # Transform to base frame
         outpose:PoseStamped = self.conductor.tf_buffer.transform(bogie_pose, 'base')
-        outpose.pose.position.z = .044 + self.GRIPPER_OFFSET
+        outpose.pose.position.z = .0435 + self.GRIPPER_OFFSET
         
         return outpose
 

@@ -21,6 +21,7 @@ from sensor_msgs.msg import Image, CameraInfo
 from message_filters import ApproximateTimeSynchronizer, Subscriber
 
 from franka_express.track_detector import TrackDetector
+from franka_express.train_detector import get_depth_center
 
 import math
 from scipy.spatial.transform import Rotation as R
@@ -156,7 +157,7 @@ class Mapper:
         # Move to car staging area pose
         car_staging_pose = Pose()
         car_staging_pose.position.x = 0.0
-        car_staging_pose.position.y = -0.4 # this is a guess
+        car_staging_pose.position.y = 0.4
         car_staging_pose.position.z = 0.44 # Same height as ready
         car_staging_pose.orientation = Quaternion(x=1.0, y=0.0, z=0.0, w=0.0)
         await self.interface.Planner.planPathToPoseMsg(
@@ -644,7 +645,11 @@ class Mapper:
         :param cv_img_depth: Depth pixel of the object
         :param t_base: Transform relative to base frame
         '''
-        cx, cy, quat = center
+        corners, quat = center
+
+        _, _, pos = get_depth_center(cv_img_depth, corners)
+
+        cx, cy = pos
 
         car_pose_base = self.image_to_base_pose(cx, cy, cv_img_depth, t_base)
 
@@ -761,7 +766,6 @@ class Mapper:
         """
         # Get corners from the bounding box, will be a tensor object
         centerslist = []
-        self.car_collision_list = []
         obb = result[0].obb
 
         logged = False
@@ -771,10 +775,6 @@ class Mapper:
             corners = corners_tensor.cpu().numpy()      # numpy array [4,2]
 
             p1, p2, p3, p4 = corners
-
-            # --- Compute center of the OBB ---
-            center_x = float(corners[:, 0].mean())
-            center_y = float(corners[:, 1].mean())
 
             # --- Determine car orientation from the longest edge ---
             len12 = np.linalg.norm(p2 - p1)
@@ -803,11 +803,7 @@ class Mapper:
             # --- Convert yaw to quaternion ---
             quat = R.from_euler('zxy', [yaw + math.pi, math.pi, 0]).as_quat()
 
-            centerslist.append([center_x, center_y, quat])
-            self.car_collision_list.append(length)
-            self.car_collision_list.append(width)
-            self.car_collision_list.append(center_x)
-            self.car_collision_list.append(center_y) # Z we will also get from 
+            centerslist.append([corners, quat])
 
         return centerslist
 
