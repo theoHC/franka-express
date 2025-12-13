@@ -1,25 +1,38 @@
+import cv2 as cv
+
+from cv_bridge import CvBridge
+
+from message_filters import ApproximateTimeSynchronizer, Subscriber
+
+import numpy as np
+
 import rclpy
 from rclpy.node import Node
+from rclpy.qos import (
+    DurabilityPolicy, HistoryPolicy, QoSProfile, ReliabilityPolicy)
+
 from sensor_msgs.msg import Image
-from cv_bridge import CvBridge
-import cv2 as cv
+
 import os
+
 from pathlib import Path
+
 from ultralytics import YOLO
-import numpy as np
-from message_filters import ApproximateTimeSynchronizer, Subscriber
-from rclpy.qos import QoSProfile, ReliabilityPolicy, HistoryPolicy, DurabilityPolicy
+
 
 class TrainDetector(Node):
+    """Python class for the Train Detector."""
+
     def __init__(self):
+        """Initialize variables, services, and callbacks."""
         super().__init__('live_yolo_node')
-        
+
         # Find current folder
         pkg_dir = Path(__file__).resolve().parent
-        
-        model_path = pkg_dir / "models" / "trains_and_controller.pt"
-        
-        self.get_logger().info(f"Loading YOLO model: {model_path}")
+
+        model_path = pkg_dir / 'models' / 'trains_and_controller.pt'
+
+        self.get_logger().info(f'Loading YOLO model: {model_path}')
         self.model = YOLO(str(model_path))
         self.bridge = CvBridge()
 
@@ -29,7 +42,7 @@ class TrainDetector(Node):
             history=HistoryPolicy.KEEP_LAST,
             depth=10
         )
-        
+
         # QoS for aligned depth (RELIABLE + TRANSIENT_LOCAL)
         depth_qos = QoSProfile(
             reliability=ReliabilityPolicy.RELIABLE,
@@ -37,7 +50,6 @@ class TrainDetector(Node):
             history=HistoryPolicy.KEEP_LAST,
             depth=10
         )
-
 
         # Subscribe to camera topic
         self.depth_sub = Subscriber(
@@ -61,12 +73,12 @@ class TrainDetector(Node):
         # Declare a ROS parameter for confidence threshold
         self.declare_parameter('confidence', 0.3)  # default 0.3
         self.confidence = self.get_parameter('confidence').get_parameter_value().double_value
-        
 
     def image_callback(self, depth_img, color_img):
+        """Get the image and depth pixels from the realsense camera."""
         try:
-            
-            cv_img = self.bridge.imgmsg_to_cv2(color_img, desired_encoding="bgr8")
+            cv_img = self.bridge.imgmsg_to_cv2(
+                color_img, desired_encoding='bgr8')
             # Only show detections with over 50% confidence
             results = self.model(cv_img, conf=self.confidence, verbose=False)
             # print(f'results 0 is {results[0]}')
@@ -76,28 +88,28 @@ class TrainDetector(Node):
 
             corners = results[0].obb.xyxyxyxy      # numpy array [4,2]
 
-            Id_list = results[0].obb.cls # Ids of the cars in the image
-            
+            Id_list = results[0].obb.cls  # Ids of the cars in the image
 
             print(f'result is {Id_list[0]}')
             # print(f'annotated frame: {annotated_frame}')
             # names = results[0].names
             # print(f'Names are {names}')
 
-            u = int(corners[:,0].mean())  # average x of 4 corners
-            v = int(corners[:,1].mean())  # average y of 4 corners
+            u = int(corners[:, 0].mean())  # average x of 4 corners
+            v = int(corners[:, 1].mean())  # average y of 4 corners
 
             # print(f'center x: {u}, and center y: {v}')
-            depth = self.bridge.imgmsg_to_cv2(depth_img, desired_encoding='passthrough')
+            depth = self.bridge.imgmsg_to_cv2(
+                depth_img, desired_encoding='passthrough')
 
-            realcorners = results[0].obb.xyxyxyxy[0].cpu().numpy()       # numpy array [4,2]
+            realcorners = results[0].obb.xyxyxyxy[0].cpu().numpy()  # numpy array [4,2]
 
-            masked_depth, edge , _ = get_depth_center(depth, realcorners)
+            masked_depth, edge, _ = get_depth_center(depth, realcorners)
 
             # Overlay green edges onto annotated frame
             # thicken edges by dilation
             kernel = cv.getStructuringElement(cv.MORPH_ELLIPSE, (5, 5))  # increase size for thicker line
-            thick_edge = cv.dilate(edge, kernel, iterations=3)             # increase iterations for more thickness
+            thick_edge = cv.dilate(edge, kernel, iterations=3)  # increase iterations for more thickness
             annotated_frame[thick_edge > 0] = [0, 255, 0]
 
             depth_m = masked_depth.astype(np.float32) * 0.001  # mm → meters
@@ -108,11 +120,11 @@ class TrainDetector(Node):
             depth_clipped = np.clip(depth_m, min_z, max_z)
 
             depth_gray = cv.normalize(
-            depth_clipped,
-            None,
-            alpha=0,
-            beta=255,
-            norm_type=cv.NORM_MINMAX
+                depth_clipped,
+                None,
+                alpha=0,
+                beta=255,
+                norm_type=cv.NORM_MINMAX
             )
 
             depth_gray = depth_gray.astype(np.uint8)
@@ -121,19 +133,18 @@ class TrainDetector(Node):
             # if d_raw != 0:
             #     Z = d_raw / 1000
             #     print(f'depth is {Z}')
-            #print(f'corners are {corners}')
+            # print(f'corners are {corners}')
             # print(f'annotated frames are {annotated_frame}')
 
-            cv.imshow("Train Detector", annotated_frame)
-            cv.imshow("Train Depth", depth_gray)
+            cv.imshow('Train Detector', annotated_frame)
+            cv.imshow('Train Depth', depth_gray)
             cv.waitKey(1)
-            
         except Exception as e:
-            self.get_logger().error(f"Error processing frame: {e}")
+            self.get_logger().error(f'Error processing frame: {e}')
+
 
 def get_depth_center(depth_img, corners, fill_value=0):
-    """
-    Masks everything outside a quadrilateral bounding box in a depth image.
+    """Mask everything outside a quadrilateral bounding box in a depth image.
 
     Parameters
     ----------
@@ -216,7 +227,9 @@ def get_depth_center(depth_img, corners, fill_value=0):
 
     contours = cv.findContours(thick_edge, cv.RETR_EXTERNAL, cv.CHAIN_APPROX_SIMPLE)[0]
 
-    sortedContours = sorted(contours, key=lambda c: cv.boundingRect(c)[0], reverse=True)
+    sortedContours = sorted(
+        contours, key=lambda c: cv.boundingRect(c)[0], reverse=True
+    )
 
     for cnt in sortedContours:
         if cv.contourArea(cnt) < 1000:
@@ -233,32 +246,36 @@ def get_depth_center(depth_img, corners, fill_value=0):
 
                 # semi-transparent fill (green)
                 overlay = edge_colored.copy()
-                cv.drawContours(overlay, [cnt], -1, (0, 255, 0), thickness=cv.FILLED)
-                cv.addWeighted(overlay, 0.4, edge_colored, 0.6, 0, edge_colored)
+                cv.drawContours(
+                    overlay, [cnt], -1, (0, 255, 0), thickness=cv.FILLED)
+                cv.addWeighted(
+                    overlay, 0.4, edge_colored, 0.6, 0, edge_colored)
 
                 # draw centroid marker and a small circle
                 cv.drawMarker(edge_colored, (int(cx), int(cy)), (255, 255, 255), markerType=cv.MARKER_CROSS, markerSize=18, thickness=2)
                 cv.circle(edge_colored, (int(cx), int(cy)), 6, (255, 0, 0), -1)
 
                 # label coordinates
-                cv.putText(edge_colored, f"{int(cx)},{int(cy)}", (int(cx) + 10, int(cy) - 10),
+                cv.putText(edge_colored, f'{int(cx)},{int(cy)}', (int(cx) + 10, int(cy) - 10),
                         cv.FONT_HERSHEY_SIMPLEX, 0.5, (255, 255, 255), 1, cv.LINE_AA)
 
-
-        cv.imshow("Depth Mask Edges", edge_colored)
+        cv.imshow('Depth Mask Edges', edge_colored)
 
         return masked_depth, edge, (int(cx), int(cy))
-    
+
+
 def main(args=None):
+    """Start the main loop."""
     rclpy.init(args=args)
     node = TrainDetector()
-    
+
     try:
         rclpy.spin(node)
     finally:
         node.destroy_node()
         rclpy.shutdown()
         cv.destroyAllWindows()
+
 
 if __name__ == '__main__':
     main()

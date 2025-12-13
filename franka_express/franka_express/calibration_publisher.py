@@ -8,7 +8,10 @@ import geometry_msgs.msg
 
 
 class CalibrationPublisher(Node):
+    """Class to publish our calibration."""
+
     def __init__(self):
+        """Initialize variables, services, and callbacks."""
         super().__init__('static_transform_publisher_delayed')
 
         # Transform parameters (from your static_transform_publisher arguments)
@@ -38,7 +41,6 @@ class CalibrationPublisher(Node):
         # }
         self.parent_frame = 'fer_hand_tcp'
         self.child_frame = 'camera_link'
-
 
         self.broadcaster = tf2_ros.StaticTransformBroadcaster(self)
         self.static_transform = geometry_msgs.msg.TransformStamped()
@@ -80,6 +82,7 @@ class CalibrationPublisher(Node):
 
 
 def main(args=None):
+    
     rclpy.init(args=args)
 
     node = CalibrationPublisher()
