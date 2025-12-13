@@ -55,7 +55,7 @@ class Conductor(Node):
 
         self.tf_buffer = tf2_ros.Buffer()
 
-        self.declare_parameter('railheight', 0.0415)  # default 0.1
+        self.declare_parameter('railheight', 0.1415)  # default 0.1
         self.railheight = self.get_parameter(
             'railheight'
         ).get_parameter_value().double_value
@@ -223,16 +223,18 @@ class Conductor(Node):
         track_pose_st = self.railer.build_track_pose(track_offset, car_info)
         prepose, shovepose = await self.railer.get_sideshove_pose(track_pose_st, carID)
 
-        self.interface.Planner.planPathToPoseMsg(prepose, execImmediately=True)
+        await self.interface.Planner.planPathToPoseMsg(prepose, execImmediately=True)
 
         await self.interface.Planner.planCartesianPath(
-            [shovepose],
+            [shovepose.pose],
             execImmediately=True,
             orientation=True
         )
 
+        shovepose.pose.position.z = .1
+
         await self.interface.Planner.planCartesianPath(
-            [shovepose],
+            [shovepose.pose],
             execImmediately=True,
             orientation=True
         )
@@ -242,7 +244,8 @@ class Conductor(Node):
     async def test_shove_height(self, req, res):
         """Test car shove alignment."""
         carID = 1
-        prevPose, shovePose = await self.railer.get_sideshove_pose(self.railheight, carID)
+        track_pose_st = self.railer.build_track_pose(0, self.railer.carMeasurements[carID])
+        prevPose, shovePose = await self.railer.get_sideshove_pose(track_pose_st, carID)
         self.railer.cartesian_move(prevPose)
         time.sleep(2)
         self.railer.cartesian_move(shovePose)
