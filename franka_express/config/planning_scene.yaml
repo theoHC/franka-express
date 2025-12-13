@@ -9,4 +9,4 @@
           orientation: [0.0, 0.0, 0.0, 1.0]
         geometry:
           type: 'box'
-          size: [1.0, 1.0, 0.02] # Get this from measuring the table
+          size: [2.0, 1.0, 0.02] # Get this from measuring the table

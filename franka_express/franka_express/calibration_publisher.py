@@ -1,17 +1,24 @@
-#!/usr/bin/env python3
+"""Calibration publisher class."""
+# !/usr/bin/env python3
+
+
+import geometry_msgs.msg
 
 import rclpy
 from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
+
 import tf2_ros
-import geometry_msgs.msg
 
 
 class CalibrationPublisher(Node):
     """Class to publish our calibration."""
 
+    """Class for calibration publisher."""
+
     def __init__(self):
         """Initialize variables, services, and callbacks."""
+        """Define the translations and rotations."""
         super().__init__('static_transform_publisher_delayed')
 
         # Transform parameters (from your static_transform_publisher arguments)
@@ -47,7 +54,7 @@ class CalibrationPublisher(Node):
 
         self.publish_count = 0
 
-        self.get_logger().info('Waiting 7 seconds before publishing transform...')
+        self.get_logger().info('Wait 7 seconds before publishing transform...')
         self.start_timer = self.create_timer(7.0, self.start_publishing)
         self.timer = None
 
@@ -58,7 +65,7 @@ class CalibrationPublisher(Node):
         self.timer = self.create_timer(0.1, self.publish_transform)
 
     def publish_transform(self):
-        """Publish the static transform repeatedly and stop after 100 publishes."""
+        """Publish the static transform after 100 publishes."""
         if self.publish_count >= 100:
             self.get_logger().info('Finished publishing 100 transforms')
             self.timer.cancel()
@@ -82,7 +89,7 @@ class CalibrationPublisher(Node):
 
 
 def main(args=None):
-    
+    """Run the main loop."""
     rclpy.init(args=args)
 
     node = CalibrationPublisher()
