@@ -1,0 +1,11 @@
+<?xml version="1.0" ?>
+<launch>
+
+    <include file="$(find-pkg-share realsense2_camera)/launch/rs_launch.py">
+        <arg name="ros_args" value="--ros-args --log-level WARN"/>
+        <arg name="align_depth.enable" value="true"/>
+    </include>
+
+    <node pkg="franka_express" exec="traindetector" name="traindetector"/>
+
+</launch>

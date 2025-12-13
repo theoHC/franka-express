@@ -1,15 +1,21 @@
+"""Main launch file."""
 import os
+
+from launch.actions import IncludeLaunchDescription
+from launch.launch_description_sources import (
+    PythonLaunchDescriptionSource,
+)
+
+import launch_ros
+from launch_ros.actions import Node
+from launch_ros.substitutions import FindPackageShare
+
 from moveit_configs_utils import MoveItConfigsBuilder
 from moveit_configs_utils.launches import generate_moveit_rviz_launch
-from launch.actions import IncludeLaunchDescription
-from launch.launch_description_sources import PythonLaunchDescriptionSource, AnyLaunchDescriptionSource
-from launch_ros.substitutions import FindPackageShare
-from launch_ros.actions import Node
-import launch_ros
-from moveit_configs_utils import MoveItConfigsBuilder
 
 
 def generate_launch_description():
+    """Generate launch description."""
     moveit_config = MoveItConfigsBuilder(
         'fer', package_name='franka_fer_moveit_config'
     ).to_moveit_configs()
@@ -52,30 +58,18 @@ def generate_launch_description():
                 'marker_ids': [6, 8],
             }]
         ))
-    # handeye_launch = os.path.join(pkgPath, 'launch', 'publish_calibration.launch.xml')
-    # description.add_action(
-    #     IncludeLaunchDescription(
-    #         AnyLaunchDescriptionSource(handeye_launch)
-    #     )
-    # )
-    # description.add_action(
-    #     IncludeLaunchDescription(
-    #             PythonLaunchDescriptionSource(aruco_launch),
-    #             launch_arguments={
-    #                 'ros_args': '--ros-args --log-level WARN',
 
-    #             }.items()
-    #         ))
-
-    realsense_pkg = FindPackageShare('realsense2_camera').find('realsense2_camera')
+    realsense_pkg = FindPackageShare(
+        'realsense2_camera'
+    ).find('realsense2_camera')
     realsense_launch = os.path.join(realsense_pkg, 'launch', 'rs_launch.py')
-    
+
     # Value was 0.103 btw fer_hand_tcp and fer_hand
     # Value of custom gripper offset is 0.035
     description.add_action(
         Node(
-            package='franka_express',  
-            executable='calibration_publisher',  
+            package='franka_express',
+            executable='calibration_publisher',
             name='calibration_publisher',
             output='screen'
         )
@@ -88,6 +82,6 @@ def generate_launch_description():
                 'align_depth.enable': 'true'
             }.items()
         )
-    )#align_depth.enable <- if we need the realsense itself to align frames in time
+    )
 
     return description

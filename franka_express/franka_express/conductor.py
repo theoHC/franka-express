@@ -1,46 +1,45 @@
 """Uses motion planning interface to pick up an object."""
 
-from geometry_msgs.msg import Pose
+# from cv_bridge import CvBridge
+from franka_express import mapper, railer
 
-# from MoveItPythonAPI.motion_planning.motion_planning.motionplanninginterface import MotionPlanningInterface
+from geometry_msgs.msg import Point, Pose
+
+# from MoveItPythonAPI.motion_planning.motion_planning.motionplanninginterface import (
+#     MotionPlanningInterface
+# )
 from motion_planning.motionplanninginterface import MotionPlanningInterface
 
-from geometry_msgs.msg import (
-    TransformStamped, Point, Pose, PoseStamped, Quaternion)
+import numpy as np
 
 import rclpy
 from rclpy.callback_groups import MutuallyExclusiveCallbackGroup
 from rclpy.node import Node
 
-import tf2_ros
-from tf2_ros import (
-    ConnectivityException,
-    ExtrapolationException,
-    LookupException,
-)
-from copy import deepcopy
-import numpy as np
-
-from franka_express import mapper, railer
+from scipy.spatial.transform import Rotation as R
 
 from sensor_msgs.msg import Image
 
-from cv_bridge import CvBridge
+# from sensor_msgs.msg import JointState
 
-from sensor_msgs.msg import JointState
-
-from std_srvs.srv import Empty
 from std_msgs.msg import Float64
-from std_srvs.srv import Trigger
 
-from scipy.spatial.transform import Rotation as R
+from std_srvs.srv import Empty, Trigger
+
+import tf2_ros
+# from tf2_ros import (
+#     ConnectivityException,
+#     ExtrapolationException,
+#     LookupException,
+# )
+# from copy import deepcopy
 
 
 class Conductor(Node):
     """User node."""
 
     def __init__(self):
-        """Set up motion planning interface, create services and subscriptions."""
+        """Set motion planning interface, create services and subscriptions."""
         super().__init__('conductor')
 
         self.interface = MotionPlanningInterface(
@@ -58,70 +57,138 @@ class Conductor(Node):
         self.tf_buffer = tf2_ros.Buffer()
 
         self.tf_listener = tf2_ros.TransformListener(self.tf_buffer, self)
-        
 
         # Create service for cleaning the scene
-        self.clean_client = self.create_client(Trigger, "/clean_scene")
+        self.clean_client = self.create_client(Trigger, '/clean_scene')
 
         self.mapper = mapper.Mapper(self, self.interface)
         self.railer = railer.Railer(self, self.interface)
-        self.create_service(Empty, '/choochoo', self.doTrainStuff, callback_group=self.cbgroup)
+        self.create_service(
+            Empty,
+            '/choochoo',
+            self.doTrainStuff,
+            callback_group=self.cbgroup
+        )
         self.delay_clearing = self.create_timer(5.0, self.clear_scene)
-        
-        self.create_service(Empty, '/scanscene', self.scanscene_callback, callback_group=self.cbgroup)
 
-        self.create_service(Empty, '/scantrack', self.scantrack_callback, callback_group=self.cbgroup)
+        self.create_service(
+            Empty,
+            '/scanscene',
+            self.scanscene_callback,
+            callback_group=self.cbgroup
+        )
 
-        self.create_subscription(Float64, '/carpinchtest', self.carpinchtest_callback, callback_group=self.cbgroup, qos_profile=10)
+        self.create_service(
+            Empty,
+            '/scantrack',
+            self.scantrack_callback,
+            callback_group=self.cbgroup
+        )
+
+        self.create_subscription(
+            Float64,
+            '/carpinchtest',
+            self.carpinchtest_callback,
+            callback_group=self.cbgroup,
+            qos_profile=10
+        )
         self.pinched = False
 
+        # Testing Services
+        self.create_service(
+            Empty,
+            '/bogie',
+            self.bogie_callback,
+            callback_group=self.cbgroup
+        )
 
-        #### Testing Services 
-        self.create_service(Empty, '/bogie', self.bogie_callback, callback_group=self.cbgroup)
+        self.create_service(
+            Empty,
+            '/carheight',
+            self.carheight_callback,
+            callback_group=self.cbgroup
+        )
 
-        self.create_service(Empty, '/carheight', self.carheight_callback, callback_group=self.cbgroup)
+        self.create_service(
+            Empty,
+            '/car_over_track',
+            self.car_over_track_callback,
+            callback_group=self.cbgroup
+        )
 
-        self.create_service(Empty, '/car_over_track', self.car_over_track_callback, callback_group=self.cbgroup)
+        self.create_service(
+            Empty,
+            '/test_rail',
+            self.test_rail_callback,
+            callback_group=self.cbgroup
+        )
 
-        self.create_service(Empty, '/test_rail', self.test_rail_callback, callback_group=self.cbgroup)
+        self.create_service(
+            Empty,
+            '/test_orientation',
+            self.test_orientation_callback,
+            callback_group=self.cbgroup
+        )
 
-        self.create_service(Empty, '/test_orientation', self.test_orientation_callback, callback_group=self.cbgroup)
+        self.create_service(
+            Empty,
+            '/pickup_car',
+            self.test_pickup_car,
+            callback_group=self.cbgroup
+        )
 
-        self.create_service(Empty,
-                            '/test_switch',
-                            self.test_switch,
-                            callback_group=self.cbgroup)
+        self.create_service(
+            Empty,
+            '/test_switch',
+            self.test_switch,
+            callback_group=self.cbgroup
+        )
         self.last_image = None
 
         self.create_subscription(
             Image,
-            "/camera/color/image_raw",
+            '/camera/color/image_raw',
             self.image_callback,
             qos_profile=10,
         )
 
-
     def image_callback(self, msg):
-        '''Gets the images from the cv2 pipeline.'''
+        """Get the images from the cv2 pipeline."""
         self.last_image = msg
 
         # Optional: compute orientation continuously here
-        cv_img = self.bridge.imgmsg_to_cv2(msg, "bgr8")
+        cv_img = self.bridge.imgmsg_to_cv2(msg, 'bgr8')
         results = self.model(cv_img, conf=self.confidence, verbose=False)
         quat = self.mapper.QuatFromLongEdge(results)
         r = R.from_quat(quat)
         self.current_yaw = r.as_euler('xyz')[2]
 
+    async def test_pickup_car(self, req, res):
+        carID = 2
+
+        Joint = self.interface.Planner.readyConfig
+
+        await self.interface.Planner.planPathToConfig(
+            Joint,
+            execImmediately=True,
+            vel_factor=0.2
+        )
+
+        carDict = await self.mapper.scan_car_area()
+        pose = await self.railer.scan_for_car(carID, carDict[carID])
+        await self.railer.pickup_car(pose, self.railer.carMeasurements[carID])
+
+        return res
+
     async def test_orientation_callback(self, req, res):
 
         if self.current_yaw is None:
-            self.get_logger().warn("Orientation not computed yet!")
+            self.get_logger().warn('Orientation not computed yet!')
             return res
-        
-        self.get_logger().info(f"Returning last computed yaw: {self.current_yaw}")
+
+        self.get_logger().info(f'Returning last computed yaw: {self.current_yaw}')
         return res
 
-    
     async def bogie_callback(self, req, res):
         """Bogie pose adjustment - hardcoded test."""
         bogie_pose = Pose()
@@ -138,7 +205,9 @@ class Conductor(Node):
         place_pose.position = Point(x=0.4, y=0.0, z=0.1)
         place_pose.orientation = self.railer.TRACK_PLACE_QUAT
 
-        await self.interface.Planner.planPathToPoseMsg(place_pose, execImmediately=True)
+        await self.interface.Planner.planPathToPoseMsg(
+            place_pose, execImmediately=True
+        )
 
         return res
 
@@ -148,10 +217,12 @@ class Conductor(Node):
         over_track_pose.position = Point(x=0.4, y=0.0, z=0.3)
         over_track_pose.orientation = self.railer.TRACK_PLACE_QUAT
 
-        await self.interface.Planner.planPathToPoseMsg(over_track_pose, execImmediately=True)
+        await self.interface.Planner.planPathToPoseMsg(
+            over_track_pose, execImmediately=True
+        )
 
         return res
-    
+
     async def test_rail_callback(self, req, res):
         """Test rail with hardcoded values."""
         cars = {
@@ -166,7 +237,7 @@ class Conductor(Node):
 
     # Citation CHAT GPT
     def clear_scene(self):
-        '''Clears the planning scene after a delay.'''
+        """Clear the planning scene after a delay."""
         self.clean_client.call_async(Trigger.Request())
         # END CITATION
         self.delay_clearing.cancel()
@@ -176,42 +247,42 @@ class Conductor(Node):
     #     self.interface.scene.LoadScene()
     #     self.set_scene.cancel()
 
-    async def doTrainStuff(self, request, response):
+    async def doTrainStuff(self, req, res):
         """Service callback to run the complete activity of the project."""
-        self.get_logger().info("starting to do train stuff")
+        self.get_logger().info('starting to do train stuff')
         Joint = self.interface.Planner.readyConfig
         await self.interface.Planner.planPathToConfig(
             Joint,
-            execImmediately=True
+            execImmediately=True,
+            vel_factor=.3
         )
 
-        _, trackPose, trackLen = await self.mapper.Yolo_Scan_Scene()
-        # return response
+        _, trackPose = await self.mapper.Yolo_Scan_Scene()
         car_dict = await self.mapper.scan_car_area()
         self.get_logger().info(f'car dict is {car_dict}')
-        await self.railer.rail(car_dict, trackPose, trackLen)
+        await self.railer.rail(car_dict, trackPose)
         # After all the track are railed and coupled
         # Call Throw Switch in railer
         # Going to add a coupler function here
-        return response
+        return res
 
     async def scanscene_callback(self, req, res):
-        """Testing function to initiate the scanning of the car"""
+        """Test function to initiate the scanning of the car."""
         if self.mapper.state == mapper.State.Idle:
             self.mapper.state = mapper.State.Scan
             self.mapper.dobuffer = False
-        else :
+        else:
             self.mapper.state = mapper.State.Idle
             self.mapper.dobuffer = True
 
         return res
-    
+
     async def scantrack_callback(self, req, res):
-        """Testing function to initiate the scanning of the car"""
+        """Test function to initiate the scanning of the car."""
         if self.mapper.state == mapper.State.Idle:
             self.mapper.state = mapper.State.Track
             self.mapper.dobuffer = False
-        else :
+        else:
             self.mapper.state = mapper.State.Idle
             self.mapper.dobuffer = True
 
@@ -219,9 +290,9 @@ class Conductor(Node):
 
     async def carpinchtest_callback(self, width: Float64):
         await self.railer.railer_gripperop(width.data)
-    
+
     async def test_switch(self, req, res):
-        '''Test throwing the switch.'''
+        """Test throwing the switch."""
         boxdict = await self.mapper.scan_box()
         self.mapper.confidence = 0.3
 
@@ -239,6 +310,7 @@ class Conductor(Node):
             'type': type,
             'approxpoint': approxpoint
         }
+
 
 def main(args=None):
     """User Node."""
