@@ -109,6 +109,7 @@ rosdoc2 build .
 ## Video
 
 ```
-ros2 bag record -o 50ft_Box_car /camera/camera/color/image_raw /camera/camera/depth/image_rect_raw 
+Link to a video of a successful demonstration in Google Drive
+https://drive.google.com/file/d/1snmk2Zt31OA4DnytgAo4E7UKgeFU1oXo/view?usp=sharing
 ```
 
