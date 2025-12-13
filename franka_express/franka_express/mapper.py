@@ -1,7 +1,8 @@
 """Handle mapping stage."""
 
+from enum import auto, Enum
+
 import math
-from enum import Enum, auto
 from pathlib import Path
 
 import cv2 as cv
@@ -27,7 +28,9 @@ from sensor_msgs.msg import CameraInfo, Image
 
 from tf2_geometry_msgs import do_transform_pose
 
-from tf2_ros import ConnectivityException, LookupException, ExtrapolationException
+from tf2_ros import (
+    ConnectivityException, ExtrapolationException, LookupException
+)
 from tf2_ros.static_transform_broadcaster import StaticTransformBroadcaster
 from tf2_ros.transform_broadcaster import (
     TransformBroadcaster,
@@ -69,9 +72,9 @@ class Mapper:
 
         # Find current folder
         pkg_dir = Path(__file__).resolve().parent
-        
+
         model_path = pkg_dir / 'models' / 'trains_and_controller.pt'
-        
+
         self.node.get_logger().info(f'Loading YOLO model: {model_path}')
         self.model = YOLO(str(model_path))
 
@@ -327,7 +330,7 @@ class Mapper:
                 self.tf_buffer.lookup_transform(
                     framename, 'base', rclpy.time.Time())
                 break
-            except Exception as e:
+            except ValueError as e:
                 self.node.get_logger().info(f'Could not find transform {e}')
                 self.node.get_logger().info('Spinning again')
                 rclpy.spin_once(self.node, timeout_sec=2)
@@ -372,7 +375,7 @@ class Mapper:
         while (not (-1 in self.objpointsbuffer)) or len(self.objpointsbuffer[-1]) < numpoints:
             outTicker += 1
             spin_once(self.node)
-            if outTicker > 100:  # Progress reporter that prints every 100 loops
+            if outTicker > 100:
                 outTicker = 0
                 if -1 in self.objpointsbuffer:
                     self.node.get_logger().info(
@@ -430,8 +433,8 @@ class Mapper:
         for key, plist in self.objpointsbuffer.items():
             # Pick the first quaternion and use that in pose
             self.node.get_logger().info('Looping through dict')
-            #Ignore everything that isn't the car we want
-            if key == car :
+            # Ignore everything that isn't the car we want
+            if key == car:
                 pose = self.carloc_averager(plist)
                 break
 
@@ -516,9 +519,8 @@ class Mapper:
         self.tf_broadcaster.sendTransform(transform)
 
     def image_callback(self, depth, img):
-        """Gets the image and depth pixels from the realsense camera."""
+        """Get the image and depth pixels from the realsense camera."""
         t_base = TransformStamped()
-        
         if self.state != State.Idle:
             try:
                 t_base: TransformStamped = self.tf_buffer.lookup_transform(
@@ -532,24 +534,32 @@ class Mapper:
                 self.node.get_logger().warn(f'TF wait: {e}')
 
         if self.state == State.Scan or self.state == State.Car:
-            # try:
-                cv_img_rgb = self.bridge.imgmsg_to_cv2(img, desired_encoding='bgr8')
-                cv_img_depth = self.bridge.imgmsg_to_cv2(depth, desired_encoding='passthrough')
-                results = self.model(cv_img_rgb, conf=self.confidence, verbose=False)
+            try:
+                cv_img_rgb = self.bridge.imgmsg_to_cv2(
+                    img, desired_encoding='bgr8'
+                )
+                cv_img_depth = self.bridge.imgmsg_to_cv2(
+                    depth, desired_encoding='passthrough'
+                )
+                results = self.model(
+                    cv_img_rgb, conf=self.confidence, verbose=False
+                )
                 centers = self.QuatFromLongEdge(results)
-                Id_list = results[0].obb.cls # doesnt change
-                Id_list = [int(x) for x in Id_list.tolist()] # its [3]
+                Id_list = results[0].obb.cls  # doesnt change
+                Id_list = [int(x) for x in Id_list.tolist()]  # its [3]
                 # self.node.get_logger().info(f'Id list is {Id_list}')
 
                 for i, center in enumerate(centers):
-                    self.buffer_carpose(center, Id_list[i], cv_img_depth, t_base)
+                    self.buffer_carpose(
+                        center, Id_list[i], cv_img_depth, t_base
+                    )
 
                 annotated_frame = results[0].plot()
                 cv.imshow('Train Detector', annotated_frame)
                 cv.waitKey(1)
 
-            # except Exception as e:
-            #     self.node.get_logger().error(f'Error processing frame: {e}')
+            except ValueError as e:
+                self.node.get_logger().error(f'Error processing frame: {e}')
         elif self.state == State.Track:
             cv_img_rgb = self.bridge.imgmsg_to_cv2(
                 img, desired_encoding='bgr8')
@@ -566,7 +576,12 @@ class Mapper:
         :param t_base: Transform to the base frame
         Returns: Point in the base frame
         """
-        if imx < 0 or imy < 0 or imx >= depthimg.shape[1] or imy >= depthimg.shape[0]:
+        if (
+            imx < 0
+            or imy < 0
+            or imx >= depthimg.shape[1]
+            or imy >= depthimg.shape[0]
+        ):
             self.node.get_logger().warn(
                 f'Invalid image coordinates: ({imx}, {imy})')
             return None
@@ -609,9 +624,13 @@ class Mapper:
 
         # Validate points are within image bounds
         h, w = depthimg.shape[:2]
-        valid_mask = (points[:, 0] >= 0) & (points[:, 0] < w) & (points[:, 1] >= 0) & (points[:, 1] < h)
+        valid_mask = (
+            (points[:, 0] >= 0)
+            & (points[:, 0] < w)
+            & (points[:, 1] >= 0) & (points[:, 1] < h)
+        )
         points = points[valid_mask]
-        
+
         if points.shape[0] < 2:
             self.node.get_logger().warn(
                 'Not enough valid track points after filtering')
@@ -640,7 +659,7 @@ class Mapper:
             'zxy', [theta_h - self.trackBaseRot, math.pi, 0]).as_quat()
 
         # Now, find the first and last points on the track
-        
+
         midpointx = w/2
 
         trackMidpoint = np.array([midpointx, m * midpointx + b])
@@ -714,7 +733,7 @@ class Mapper:
         car_point_frame = TransformStamped()
         car_point_frame.header.stamp = self.node.get_clock().now().to_msg()
         car_point_frame.header.frame_id = 'fer_link0'
-        # Need to add an if statement to set the frame id to switch/box if its not a car
+
         car_point_frame.child_frame_id = f'car_frame_{cartype}'
         car_point_frame.transform.translation.x = car_pose_base.position.x
         car_point_frame.transform.translation.y = car_pose_base.position.y
@@ -741,19 +760,6 @@ class Mapper:
                     (self.objpointsbuffer[cartype], car_pose_list))
             else:
                 self.objpointsbuffer[cartype] = car_pose_list
-
-    def center_from_bounding_box(self, vector):
-        '''Will likely be removed'''
-        # TODO get rid of this?
-        # Assume the x,ys are in the order of top right, top left, bottom right, bottom left
-        tr = vector[0]
-        tl = vector[1]
-        br = vector[2]
-        bl = vector[3]
-
-        cx = (tr[0] + tl[0] + br[0] + bl[0]) / 4.0
-        cy = (tr[1] + tl[1] + br[1] + bl[1]) / 4.0
-        return cx, cy
 
     def info_callback(self, info_msg):
         """Get the camera intrisics from the cameraInfo topic.
@@ -793,7 +799,7 @@ class Mapper:
             rotation = float(rotation * 90 / math.pi)
             self.node.get_logger().info(f'rotation(degrees) is {rotation}')
 
-            l = result_xywhr[i][1].item()  # Need this for the collision object
+            # l = result_xywhr[i][1].item()
             w = result_xywhr[i][2].item()
             h = result_xywhr[i][3].item()
 
@@ -819,9 +825,9 @@ class Mapper:
         """
         # Get corners from the bounding box, will be a tensor object
         centerslist = []
-        obb = result[0].obb
+        # obb = result[0].obb
 
-        logged = False
+        # logged = False
 
         for corners_tensor in result[0].obb.xyxyxyxy:
 
@@ -835,12 +841,12 @@ class Mapper:
 
             if len12 > len23:
                 A, B = p1, p2
-                length = len12
-                width = len23  # height we will get from car dict
+                # length = len12
+                # width = len23  # height we will get from car dict
             else:
                 A, B = p2, p3
-                length = len23
-                width = len12
+                # length = len23
+                # width = len12
 
             # --- Compute yaw angle ---
             dx = B[0] - A[0]

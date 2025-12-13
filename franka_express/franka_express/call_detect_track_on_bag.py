@@ -17,9 +17,7 @@ def main():
     # Setup Paths
     pkg_dir = Path(__file__).resolve().parent
     ws_dir = pkg_dir.parents[3]
-    bag_path = ws_dir (
-        / 'data/track_data_real/track_data/trackscan/trackscan/trackscan_0.mcap'
-    )
+    bag_path = ws_dir / 'data/track_data_real/track_data/trackscan/trackscan/trackscan_0.mcap'
 
     # Initialize
     bridge = CvBridge()

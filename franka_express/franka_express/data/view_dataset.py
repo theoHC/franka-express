@@ -1,21 +1,31 @@
-import os
-import glob
+"""Viewer for the dataset."""
 import argparse
-import yaml
-import cv2
-import torch
+import glob
+import os
 import tkinter as tk
-from tkinter import ttk, messagebox
+from tkinter import messagebox, ttk
+
 from PIL import Image, ImageTk
+
+import cv2
+
 import numpy as np
 
+import torch
+
+import yaml
+
+
 class YOLOEditor:
+    """Editor for Yolo class."""
+
     def __init__(self, root, data_dir, prompt_path=None):
+            """Initialize variables."""
             self.root = root
-            self.root.title("Review Auto Annotation")
+            self.root.title('Review Auto Annotation')
             self.data_dir = data_dir
             self.prompt_path = prompt_path
-            
+
             # Data Loading
             self.classes = {}
             self.load_classes()
@@ -25,65 +35,75 @@ class YOLOEditor:
 
             self.image_paths = []
             self.gather_images()
-            
+
             if not self.image_paths:
-                messagebox.showerror("Error", f"No images found in {data_dir}/images")
+                messagebox.showerror(
+                    'Error', f'No images found in {data_dir}/images'
+                )
                 root.destroy()
                 return
 
             self.current_idx = 0
-            self.boxes = [] 
-            self.scale = 1.0 
+            self.boxes = []
+            self.scale = 1.0
             self.selected_box_idx = None
-            self.drag_state = None 
-            
+            self.drag_state = None
+
             # --- GUI Layout ---
-            
+
             # 1. Main Container (Holds Canvas)
             self.main_container = ttk.Frame(root)
             self.main_container.pack(fill=tk.BOTH, expand=True)
 
             # Canvas for Image
-            self.canvas = tk.Canvas(self.main_container, bg="gray")
+            self.canvas = tk.Canvas(self.main_container, bg='gray')
             self.canvas.pack(fill=tk.BOTH, expand=True)
-            
+
             # Events
-            self.canvas.bind("<ButtonPress-1>", self.on_mouse_down)
-            self.canvas.bind("<B1-Motion>", self.on_mouse_drag)
-            self.canvas.bind("<ButtonRelease-1>", self.on_mouse_up)
-            root.bind("<Delete>", self.delete_selected_box)
-            root.bind("<Left>", lambda e: self.prev_image())
-            root.bind("<Right>", lambda e: self.next_image())
+            self.canvas.bind('<ButtonPress-1>', self.on_mouse_down)
+            self.canvas.bind('<B1-Motion>', self.on_mouse_drag)
+            self.canvas.bind('<ButtonRelease-1>', self.on_mouse_up)
+            root.bind('<Delete>', self.delete_selected_box)
+            root.bind('<Left>', lambda e: self.prev_image())
+            root.bind('<Right>', lambda e: self.next_image())
 
             # 2. Controls Frame (Bottom)
             # We split this into two stacked rows to save horizontal space
             self.controls_frame = ttk.Frame(root)
             self.controls_frame.pack(fill=tk.X, side=tk.BOTTOM, pady=5, padx=5)
-            
+
             # --- Row 1: Navigation ---
             self.nav_row = ttk.Frame(self.controls_frame)
             self.nav_row.pack(fill=tk.X, pady=2)
-            
+
             # Container to center elements in Row 1
             nav_center = ttk.Frame(self.nav_row)
             nav_center.pack(anchor=tk.CENTER)
-            
-            self.prev_btn = ttk.Button(nav_center, text="<< Prev", command=self.prev_image)
+
+            self.prev_btn = ttk.Button(
+                nav_center, text='<< Prev', command=self.prev_image
+            )
             self.prev_btn.pack(side=tk.LEFT, padx=5)
-            
-            ttk.Label(nav_center, text="Img:").pack(side=tk.LEFT)
+
+            ttk.Label(nav_center, text='Img:').pack(side=tk.LEFT)
             self.img_idx_var = tk.StringVar()
-            self.img_idx_entry = ttk.Entry(nav_center, textvariable=self.img_idx_var, width=5)
+            self.img_idx_entry = ttk.Entry(
+                nav_center, textvariable=self.img_idx_var, width=5
+            )
             self.img_idx_entry.pack(side=tk.LEFT)
             self.img_idx_entry.bind('<Return>', self.jump_to_image)
-            
-            self.total_lbl = ttk.Label(nav_center, text="/ 0")
+
+            self.total_lbl = ttk.Label(nav_center, text='/ 0')
             self.total_lbl.pack(side=tk.LEFT)
-            
-            self.filename_lbl = ttk.Label(nav_center, text="", font=("Arial", 9))
+
+            self.filename_lbl = ttk.Label(
+                nav_center, text='', font=('Arial', 9)
+            )
             self.filename_lbl.pack(side=tk.LEFT, padx=10)
 
-            self.next_btn = ttk.Button(nav_center, text="Next >>", command=self.next_image)
+            self.next_btn = ttk.Button(
+                nav_center, text='Next >>', command=self.next_image
+            )
             self.next_btn.pack(side=tk.LEFT, padx=5)
 
             # --- Row 2: Editing Tools ---
@@ -95,18 +115,29 @@ class YOLOEditor:
             tools_center.pack(anchor=tk.CENTER)
 
             self.class_var = tk.StringVar()
-            self.class_combo = ttk.Combobox(tools_center, textvariable=self.class_var, state="readonly", width=30)
+            self.class_combo = ttk.Combobox(
+                tools_center,
+                textvariable=self.class_var,
+                state='readonly',
+                width=30
+            )
             self.class_combo.pack(side=tk.LEFT, padx=5)
-            self.class_combo.bind("<<ComboboxSelected>>", self.on_class_change)
-            
-            self.add_btn = ttk.Button(tools_center, text="Add Box", command=self.add_box)
+            self.class_combo.bind('<<ComboboxSelected>>', self.on_class_change)
+
+            self.add_btn = ttk.Button(
+                tools_center, text='Add Box', command=self.add_box
+            )
             self.add_btn.pack(side=tk.LEFT, padx=5)
 
-            self.del_btn = ttk.Button(tools_center, text="Delete Box", command=self.delete_selected_box)
+            self.del_btn = ttk.Button(
+                tools_center,
+                text='Delete Box',
+                command=self.delete_selected_box
+            )
             self.del_btn.pack(side=tk.LEFT, padx=5)
-            
+
             # Initialize Class Combobox values
-            class_values = [f"{k}: {v}" for k, v in self.classes.items()]
+            class_values = [f'{k}: {v}' for k, v in self.classes.items()]
             class_values.sort(key=lambda x: int(x.split(':')[0]))
             self.class_combo['values'] = class_values
             if class_values:
@@ -127,6 +158,7 @@ class YOLOEditor:
                     self.classes = {int(k): v for k, v in names.items()}
 
     def load_prompts(self):
+        """Load prompts."""
         if self.prompt_path and os.path.exists(self.prompt_path):
             try:
                 with open(self.prompt_path, 'r') as f:
@@ -135,13 +167,15 @@ class YOLOEditor:
                 pass
 
     def gather_images(self):
-        search_pattern = os.path.join(self.data_dir, "images", "**", "*.*")
+        """Gather images."""
+        search_pattern = os.path.join(self.data_dir, 'images', '**', '*.*')
         for f in glob.glob(search_pattern, recursive=True):
             if f.lower().endswith(('.jpg', '.jpeg', '.png', '.bmp')):
                 self.image_paths.append(f)
         self.image_paths.sort()
 
     def get_label_path(self, img_path):
+        """Get label path."""
         parts = img_path.split(os.sep)
         try:
             idx = parts.index('images')
@@ -153,6 +187,7 @@ class YOLOEditor:
 
     # --- Loading & Saving ---
     def load_current_image(self):
+        """Load current image."""
         self.boxes = []
         self.selected_box_idx = None
         img_path = self.image_paths[self.current_idx]
@@ -165,10 +200,13 @@ class YOLOEditor:
         self.scale = ratio if ratio < 1 else 1.0
         new_w = int(self.orig_w * self.scale)
         new_h = int(self.orig_h * self.scale)
-        self.tk_img = ImageTk.PhotoImage(self.pil_img_original.resize((new_w, new_h), Image.Resampling.LANCZOS))
+        self.tk_img = ImageTk.PhotoImage(
+            self.pil_img_original.resize((new_w, new_h),
+                                         Image.Resampling.LANCZOS)
+        )
 
         self.canvas.config(width=new_w, height=new_h)
-        self.canvas.delete("all")
+        self.canvas.delete('all')
         self.canvas.create_image(0, 0, image=self.tk_img, anchor=tk.NW)
 
         label_path = self.get_label_path(img_path)
@@ -185,18 +223,23 @@ class YOLOEditor:
                         y1 = (cy - h/2) * self.orig_h
                         x2 = (cx + w/2) * self.orig_w
                         y2 = (cy + h/2) * self.orig_h
-                        self.boxes.append({'cls': cls, 'type': 'yolo', 'x1': x1, 'y1': y1, 'x2': x2, 'y2': y2})
+                        self.boxes.append(
+                            {'cls': cls, 'type': 'yolo', 'x1': x1, 'y1': y1, 'x2': x2, 'y2': y2}
+                        )
                     elif len(parts) == 9:
                         # OBB
                         coords = list(map(float, parts[1:9]))
                         # Convert normalized to pixel
                         pts = [(coords[i]*self.orig_w, coords[i+1]*self.orig_h) for i in range(0, 8, 2)]
-                        self.boxes.append({'cls': cls, 'type': 'obb', 'pts': pts})
+                        self.boxes.append(
+                            {'cls': cls, 'type': 'obb', 'pts': pts}
+                        )
 
         self.redraw_boxes()
         self.update_info()
 
     def save_current_labels(self):
+        """Save current labels."""
         img_path = self.image_paths[self.current_idx]
         label_path = self.get_label_path(img_path)
         if not label_path: return
@@ -217,7 +260,9 @@ class YOLOEditor:
                 norm_w = max(0, min(1, w / self.orig_w))
                 norm_h = max(0, min(1, h / self.orig_h))
 
-                lines.append(f"{cls} {norm_cx:.6f} {norm_cy:.6f} {norm_w:.6f} {norm_h:.6f}\n")
+                lines.append(
+                    f'{cls} {norm_cx:.6f} {norm_cy:.6f} {norm_w:.6f} {norm_h:.6f}\n'
+                )
 
             elif b.get('type') == 'obb':
                 pts = b['pts']
@@ -225,17 +270,18 @@ class YOLOEditor:
                 for x, y in pts:
                     norm_pts.append(max(0, min(1, x / self.orig_w)))
                     norm_pts.append(max(0, min(1, y / self.orig_h)))
-                lines.append(f"{cls} " + " ".join(f"{v:.6f}" for v in norm_pts) + "\n")
+                lines.append(f'{cls} ' + ' '.join(f'{v:.6f}' for v in norm_pts) + '\n')
 
         with open(label_path, 'w') as f:
             f.writelines(lines)
-        print(f"Saved {label_path}")
+        print(f'Saved {label_path}')
 
     # --- Canvas Drawing ---
     def redraw_boxes(self):
-        self.canvas.delete("box")
+        """Redraw boxes."""
+        self.canvas.delete('box')
         for i, b in enumerate(self.boxes):
-            color = "red" if i == self.selected_box_idx else "#00FF00"
+            color = 'red' if i == self.selected_box_idx else '#00FF00'
             width = 3 if i == self.selected_box_idx else 2
 
             if b['type'] == 'yolo':
@@ -243,36 +289,54 @@ class YOLOEditor:
                 sy1 = b['y1'] * self.scale
                 sx2 = b['x2'] * self.scale
                 sy2 = b['y2'] * self.scale
-                self.canvas.create_rectangle(sx1, sy1, sx2, sy2, outline=color, width=width, tags="box")
+                self.canvas.create_rectangle(
+                    sx1,
+                    sy1,
+                    sx2,
+                    sy2,
+                    outline=color,
+                    width=width,
+                    tags='box'
+                )
                 label_x, label_y = sx1, sy1 - 10  # top-left
 
             elif b['type'] == 'obb':
                 pts = [(x*self.scale, y*self.scale) for x, y in b['pts']]
-                self.canvas.create_polygon(pts, outline=color, fill='', width=width, tags="box")
+                self.canvas.create_polygon(
+                    pts, outline=color, fill='', width=width, tags='box'
+                )
                 label_x, label_y = pts[0][0], pts[0][1] - 10  # first corner
 
             cls_name = self.classes.get(b['cls'], str(b['cls']))
-            self.canvas.create_text(label_x, label_y, text=cls_name, fill=color, anchor=tk.SW, font=("Arial", 10, "bold"), tags="box")
+            self.canvas.create_text(
+                label_x,
+                label_y,
+                text=cls_name,
+                fill=color,
+                anchor=tk.SW,
+                font=('Arial', 10, 'bold'), tags='box'
+            )
 
     # --- Interaction Logic ---
     def on_mouse_down(self, event):
+            """Generate Event on mouse click."""
             # Convert click to original coords
             cx = event.x / self.scale
             cy = event.y / self.scale
-            
+
             # Check handles of currently selected box first
             if self.selected_box_idx is not None:
                 b = self.boxes[self.selected_box_idx]
-                
+
                 # Only allow resizing if it is a standard YOLO box
                 if b.get('type') == 'yolo':
                     threshold = 10 / self.scale
-                    
+
                     # Check Top-Left
                     if abs(cx - b['x1']) < threshold and abs(cy - b['y1']) < threshold:
                         self.drag_state = 'resize_tl'
                         return
-                    
+
                     # Check Bottom-Right
                     if abs(cx - b['x2']) < threshold and abs(cy - b['y2']) < threshold:
                         self.drag_state = 'resize_br'
@@ -297,18 +361,18 @@ class YOLOEditor:
                 self.drag_state = 'move'
                 self.last_mouse_x = cx
                 self.last_mouse_y = cy
-                
+
                 # Update Combobox to match selected box
                 b = self.boxes[clicked_idx]
                 cls_id = b['cls']
                 cls_name = self.classes.get(cls_id, str(cls_id))
-                
+
                 # Find closest match in combobox values
                 for val in self.class_combo['values']:
-                    if val.startswith(f"{cls_id}:"):
+                    if val.startswith(f'{cls_id}:'):
                         self.class_combo.set(val)
                         break
-                        
+
                 self.redraw_boxes()
             else:
                 # Deselect
@@ -316,17 +380,18 @@ class YOLOEditor:
                 self.redraw_boxes()
 
     def on_mouse_drag(self, event):
+            """Generate event on mouse drag."""
             if self.selected_box_idx is None: return
-            
+
             cx = event.x / self.scale
             cy = event.y / self.scale
-            
+
             b = self.boxes[self.selected_box_idx]
-            
+
             if self.drag_state == 'move':
                 dx = cx - self.last_mouse_x
                 dy = cy - self.last_mouse_y
-                
+
                 if b.get('type') == 'yolo':
                     b['x1'] += dx
                     b['y1'] += dy
@@ -335,57 +400,63 @@ class YOLOEditor:
                 elif b.get('type') == 'obb':
                     # Update all points in the polygon
                     b['pts'] = [(x + dx, y + dy) for x, y in b['pts']]
-                    
+
                 self.last_mouse_x = cx
                 self.last_mouse_y = cy
-                
+
             elif self.drag_state == 'resize_tl' and b.get('type') == 'yolo':
                 b['x1'] = min(cx, b['x2'] - 5) 
                 b['y1'] = min(cy, b['y2'] - 5)
-                
+
             elif self.drag_state == 'resize_br' and b.get('type') == 'yolo':
                 b['x2'] = max(cx, b['x1'] + 5)
                 b['y2'] = max(cy, b['y1'] + 5)
-                
+
             self.redraw_boxes()
 
     def on_mouse_up(self, event):
+        """Generate event on mouse up."""
         self.drag_state = None
 
     def add_box(self):
+            """Add box."""
             # Add a default box in center
             cx, cy = self.orig_w / 2, self.orig_h / 2
-            w, h = self.orig_w * 0.1, self.orig_h * 0.1 # 10% size
-            
+            w, h = self.orig_w * 0.1, self.orig_h * 0.1  # 10% size
+
             # Get class from combobox
             current_cls_str = self.class_var.get()
             if current_cls_str:
                 cls_id = int(current_cls_str.split(':')[0])
             else:
                 cls_id = 0
-                
+
             self.boxes.append({
-                'type': 'yolo', 
-                'cls': cls_id, 
-                'x1': cx - w/2, 
-                'y1': cy - h/2, 
-                'x2': cx + w/2, 
+                'type': 'yolo',
+                'cls': cls_id,
+                'x1': cx - w/2,
+                'y1': cy - h/2,
+                'x2': cx + w/2,
                 'y2': cy + h/2
             })
             self.selected_box_idx = len(self.boxes) - 1
             self.redraw_boxes()
 
     def on_class_change(self, event=None):
+        """Generate event on class change."""
         if self.selected_box_idx is not None:
-             current_cls_str = self.class_var.get()
-             if current_cls_str:
-                 cls_id = int(current_cls_str.split(':')[0])
-                 self.boxes[self.selected_box_idx]['cls'] = cls_id
-                 self.redraw_boxes()
+            current_cls_str = self.class_var.get()
+            if current_cls_str:
+                cls_id = int(current_cls_str.split(':')[0])
+                self.boxes[self.selected_box_idx]['cls'] = cls_id
+                self.redraw_boxes()
 
     def delete_selected_box(self, event=None):
+        """Delete box."""
         if self.selected_box_idx is not None:
-            if messagebox.askyesno("Confirm Delete", "Delete selected bounding box?"):
+            if messagebox.askyesno(
+                'Confirm Delete', 'Delete selected bounding box?'
+            ):
                 del self.boxes[self.selected_box_idx]
                 self.selected_box_idx = None
                 self.redraw_boxes()
@@ -393,6 +464,7 @@ class YOLOEditor:
     # --- Navigation ---
 
     def jump_to_image(self, event=None):
+        """Jump to image."""
         try:
             target = int(self.img_idx_var.get()) - 1
             if 0 <= target < len(self.image_paths):
@@ -400,33 +472,43 @@ class YOLOEditor:
                 self.current_idx = target
                 self.load_current_image()
             else:
-                self.update_info() # Reset if out of bounds
+                self.update_info()  # Reset if out of bounds
         except ValueError:
             self.update_info()
 
     def next_image(self):
+        """Move to next image."""
         self.save_current_labels()
         if self.current_idx < len(self.image_paths) - 1:
             self.current_idx += 1
             self.load_current_image()
 
     def prev_image(self):
+        """Gen previous image."""
         self.save_current_labels()
         if self.current_idx > 0:
             self.current_idx -= 1
             self.load_current_image()
-            
+
     def update_info(self):
+        """Update info."""
         filename = os.path.basename(self.image_paths[self.current_idx])
         self.img_idx_var.set(str(self.current_idx + 1))
-        self.total_lbl.config(text=f"/ {len(self.image_paths)}")
+        self.total_lbl.config(text=f'/ {len(self.image_paths)}')
         self.filename_lbl.config(text=filename)
 
-if __name__ == "__main__":
+
+if __name__ == '__main__':
     parser = argparse.ArgumentParser()
-    parser.add_argument("--data", default="./yolo_obb_dataset", help="Path to yolo dataset folder")
-    parser.add_argument("--prompts", default=None, help="Path to prompts.yaml")
-    parser.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
+    parser.add_argument(
+        '--data',
+        default='./yolo_obb_dataset',
+        help='Path to yolo dataset folder'
+    )
+    parser.add_argument('--prompts', default=None, help='Path to prompts.yaml')
+    parser.add_argument(
+        '--device', default='cuda' if torch.cuda.is_available() else 'cpu'
+    )
     args = parser.parse_args()
 
     root = tk.Tk()

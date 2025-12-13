@@ -85,7 +85,9 @@ class Railer:
     # -------------------------------------------------------------------------
     # Scanning
 
-    async def scan_for_car(self, car_id: int, approx_location: np.ndarray) -> Pose:
+    async def scan_for_car(
+            self, car_id: int, approx_location: np.ndarray
+    ) -> Pose:
         """
         Move to scan position and locate car with camera.
 
@@ -100,7 +102,7 @@ class Railer:
             of the
         """
         scan_height = 0.3
-        scan2_height = 0.3
+        # scan2_height = 0.3
 
         scan_pose = Pose()
         scan_pose.orientation = self.DOWN_QUAT
@@ -110,14 +112,11 @@ class Railer:
             z=scan_height
         )
 
-        self.conductor.get_logger().info(
-            f'Moving to scan pose at ({scan_pose.position.x}, {scan_pose.position.y})')
         await self.move_to_pose(scan_pose)
 
         # Use vision to get precise car pose
         reported_pose: Pose = self.conductor.mapper.Yolo_Scan_Car(car_id)
 
-        self.conductor.get_logger().info(f'Car detected with orientation {reported_pose.orientation}')
         return reported_pose
 
     # Picking up the car
@@ -153,7 +152,9 @@ class Railer:
     # -------------------------------------------------------------------------
     # Placing car on track
 
-    def build_track_pose(self, track_offset: float, car_info: dict) -> PoseStamped:
+    def build_track_pose(
+            self, track_offset: float, car_info: dict
+    ) -> PoseStamped:
         """Build the target pose on the track in track frame."""
         pose_st = PoseStamped()
         pose_st.header.frame_id = 'track'
@@ -260,7 +261,9 @@ class Railer:
         # Release
         await self.gripper_set(0.06)
 
-    async def get_bogie_pose(self, pose_st: PoseStamped, car_id: int, front: bool) -> PoseStamped:
+    async def get_bogie_pose(
+            self, pose_st: PoseStamped, car_id: int, front: bool
+    ) -> PoseStamped:
         """Calculate bogie position in base frame."""
         car_info = self.carMeasurements[car_id]
         bogie_pose = deepcopy(pose_st)
