@@ -1,21 +1,33 @@
+"""Launch file to run on just a laptop with no robot arm."""
 import os
+
 from launch import LaunchDescription
-from launch.actions import IncludeLaunchDescription, DeclareLaunchArgument
+from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration
+
 from launch_ros.actions import Node
 from launch_ros.substitutions import FindPackageShare
 
 
 def generate_launch_description():
+    """Generate launch description."""
     robot_ip = LaunchConfiguration('robot_ip')
 
     # Package paths
-    franka_express_pkg = FindPackageShare('franka_express').find('franka_express')
-    moveit_pkg = FindPackageShare('franka_fer_moveit_config').find('franka_fer_moveit_config')
-    realsense_pkg = FindPackageShare('realsense2_camera').find('realsense2_camera')
+    franka_express_pkg = FindPackageShare(
+        'franka_express'
+    ).find('franka_express')
+    moveit_pkg = FindPackageShare(
+        'franka_fer_moveit_config'
+    ).find('franka_fer_moveit_config')
+    realsense_pkg = FindPackageShare(
+        'realsense2_camera'
+    ).find('realsense2_camera')
 
-    yaml_path = os.path.join(franka_express_pkg, 'config', 'planning_scene.yaml')
+    yaml_path = os.path.join(
+        franka_express_pkg, 'config', 'planning_scene.yaml'
+    )
 
     return LaunchDescription([
         DeclareLaunchArgument('robot_ip', default_value='panda0.robot'),
