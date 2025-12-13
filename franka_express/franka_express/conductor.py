@@ -55,7 +55,7 @@ class Conductor(Node):
 
         self.tf_buffer = tf2_ros.Buffer()
 
-        self.declare_parameter('railheight', 0.1415)  # default 0.1
+        self.declare_parameter('railheight', 0.0628)  # default 0.1
         self.railheight = self.get_parameter(
             'railheight'
         ).get_parameter_value().double_value
@@ -246,9 +246,9 @@ class Conductor(Node):
         carID = 1
         track_pose_st = self.railer.build_track_pose(0, self.railer.carMeasurements[carID])
         prevPose, shovePose = await self.railer.get_sideshove_pose(track_pose_st, carID)
-        await self.railer.cartesian_move(prevPose)
+        await self.railer.cartesian_move(prevPose.pose)
         time.sleep(2)
-        await self.railer.cartesian_move(shovePose)
+        await self.railer.cartesian_move(shovePose.pose)
 
         return res
 

@@ -271,7 +271,9 @@ class Railer:
         preshove_pose = deepcopy(pose_st)
 
         # Calculate X offset based on front or back
-        y_offset = -.019
+        y_offset = self.conductor.get_parameter(
+            'shovedistance'
+        ).get_parameter_value().double_value 
 
         shove_pose.pose.position.y = y_offset
 
@@ -288,7 +290,7 @@ class Railer:
 
         preoutpose: PoseStamped = self.conductor.tf_buffer.transform(
             preshove_pose, 'base')
-        outpose.pose.position.z = self.conductor.get_parameter(
+        preoutpose.pose.position.z = self.conductor.get_parameter(
             'railheight'
         ).get_parameter_value().double_value + self.GRIPPER_OFFSET
 
