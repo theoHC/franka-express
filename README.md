@@ -2,7 +2,7 @@
 
 # Authors: Theo Coulson, Andnet DeBour, and Derek Dietz
 
-This project involves fine manipulation of Bachman model train cars. The robot will first identify, then pick and place two model cars into a Bachman track rail. The robot is also capable of coupling the two trains together and running them with the assistance of a powered locomotive. After this, the robot will move to the Bachman train control box and flip the switch to run the locomotive. 
+This project involves fine manipulation of HO scale model train cars. The robot will first identify, then pick and place two model cars into a section of Bachmann E-Z track. The robot is also capable of coupling the two trains together and running them with the assistance of a powered locomotive.
 
 ## Quickstart Guide
 ```bash
@@ -47,7 +47,7 @@ A service call that does the following:
 18. Move to just behind the switch
 19. Move forward to flip the switch, thus running the locomotive
 
-The package includes a launch file `pickplace.launch.py` that runs the full demo.
+The package includes a launch file `franka_express.launch.py` that runs the full demo.
 ```
 ## Repository Structure
 ├── ArucoTracker
@@ -109,7 +109,6 @@ rosdoc2 build .
 ## Video
 
 ```
-Link to a video of a successful demonstration in Google Drive
 https://drive.google.com/file/d/1snmk2Zt31OA4DnytgAo4E7UKgeFU1oXo/view?usp=sharing
 ```
 
