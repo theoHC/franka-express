@@ -5,9 +5,6 @@ from franka_express import mapper, railer
 
 from geometry_msgs.msg import Point, Pose
 
-# from MoveItPythonAPI.motion_planning.motion_planning.motionplanninginterface import (
-#     MotionPlanningInterface
-# )
 from motion_planning.motionplanninginterface import MotionPlanningInterface
 
 import numpy as np
@@ -55,6 +52,11 @@ class Conductor(Node):
         self.cbgroup = MutuallyExclusiveCallbackGroup()
 
         self.tf_buffer = tf2_ros.Buffer()
+
+        self.declare_parameter('railheight', 0.3)  # default 0.1
+        self.railheight = self.get_parameter(
+            'railheight'
+        ).get_parameter_value().double_value
 
         self.tf_listener = tf2_ros.TransformListener(self.tf_buffer, self)
 
@@ -164,6 +166,7 @@ class Conductor(Node):
         self.current_yaw = r.as_euler('xyz')[2]
 
     async def test_pickup_car(self, req, res):
+        """Test car pickup."""
         carID = 2
 
         Joint = self.interface.Planner.readyConfig
@@ -181,12 +184,11 @@ class Conductor(Node):
         return res
 
     async def test_orientation_callback(self, req, res):
-
+        """Test orientation."""
         if self.current_yaw is None:
             self.get_logger().warn('Orientation not computed yet!')
             return res
 
-        self.get_logger().info(f'Returning last computed yaw: {self.current_yaw}')
         return res
 
     async def bogie_callback(self, req, res):
@@ -289,6 +291,7 @@ class Conductor(Node):
         return res
 
     async def carpinchtest_callback(self, width: Float64):
+        """Test car pinch."""
         await self.railer.railer_gripperop(width.data)
 
     async def test_switch(self, req, res):
@@ -302,12 +305,12 @@ class Conductor(Node):
 
     def genCarApproxTag(
         self,
-        type,
+        car_type,
         approxpoint
     ):
         """Generate a dict of car info."""
         return {
-            'type': type,
+            'type': car_type,
             'approxpoint': approxpoint
         }
 

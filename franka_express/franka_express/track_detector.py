@@ -1,10 +1,11 @@
-from typing import List, Tuple
+"""Track detector class."""
+from typing import Tuple
 
 import cv2 as cv
 
 import numpy as np
 
-from scipy.interpolate import splev, splprep
+# from scipy.interpolate import splev, splprep
 
 
 class DetectorConfig:
@@ -21,7 +22,8 @@ class DetectorConfig:
 
 
 class TrackDetector:
-    """Detect track rails in an image and generates path poses (x, y, theta).
+    """
+    Detect track rails in an image and generates path poses (x, y, theta).
 
     uses skeletonization and spline interpolation.
     """
@@ -103,11 +105,7 @@ class TrackDetector:
     # Core Image Processing  #########
 
     def get_centerline_xy(self, centerline_mask):
-        """Return (x, y) points along centerline. Fast - unordered.
-
-        Returns:
-            np.ndarray shape (N, 2) with [x, y] columns.
-        """
+        """Return (x, y) points along centerline. Fast - unordered."""
         ys, xs = np.where(centerline_mask > 0)
         return np.column_stack((xs, ys))
 
@@ -150,44 +148,35 @@ class TrackDetector:
 
         return self.skeletonize(ridge), dark_mask
 
-    def get_bright_rails_mask(self, img: np.ndarray):
-        """Enhances contrast and extracts bright regions (rails)."""
-        bright = cv.convertScaleAbs(img, alpha=2.6, beta=0)
-        lab = cv.cvtColor(bright, cv.COLOR_BGR2LAB)
-        l, a, b = cv.split(lab)
-        clahe = cv.createCLAHE(clipLimit=2.0, tileGridSize=(16, 16))
-        l = clahe.apply(l)
-        enhanced = cv.cvtColor(cv.merge([l, a, b]), cv.COLOR_LAB2BGR)
-        blurred = cv.GaussianBlur(enhanced, (5, 5), 0)
-        return cv.inRange(
-            blurred,
-            np.array([0, 0, self.cfg.bright_low]),
-            np.array([255, 255, self.cfg.bright_high])
-        )
-
     def filter_by_skeleton_distance(
             self, rail_mask: np.ndarray, skeleton: np.ndarray
     ) -> Tuple[np.ndarray, np.ndarray]:
         """Keep rail pixels within a specific distance band of the skeleton."""
         skeleton_inv = cv.bitwise_not(skeleton)
         skel_dist = cv.distanceTransform(skeleton_inv, cv.DIST_L2, 5)
-        valid_band = ((skel_dist >= self.cfg.band_min) & (skel_dist <= self.cfg.band_max)).astype(np.uint8) * 255
+        valid_band = (
+            (skel_dist >= self.cfg.band_min) & (skel_dist <= self.cfg.band_max)
+        ).astype(np.uint8) * 255
         return cv.bitwise_and(rail_mask, valid_band), skel_dist
 
     def filter_contours_by_area(self, mask: np.ndarray) -> np.ndarray:
         """Remove noise by filtering small contours."""
-        contours, _ = cv.findContours(mask, cv.RETR_EXTERNAL, cv.CHAIN_APPROX_SIMPLE)
+        contours, _ = cv.findContours(
+            mask, cv.RETR_EXTERNAL, cv.CHAIN_APPROX_SIMPLE
+        )
         clean_mask = np.zeros_like(mask)
         for cnt in contours:
             if cv.contourArea(cnt) > self.cfg.min_area:
-                cv.drawContours(clean_mask, [cnt], -1, 255, thickness=cv.FILLED)
+                cv.drawContours(
+                    clean_mask, [cnt], -1, 255, thickness=cv.FILLED
+                )
         return clean_mask
 
     # Citation AI
     def create_rail_binary_mask(
             self, final_rails: np.ndarray, skel_dist: np.ndarray
     ) -> np.ndarray:
-        """Reconstructs the full rail mask based on connected component distance averages."""
+        """Reconstructs the full rail mask based on distance averages."""
         num_labels, labels, _, _ = cv.connectedComponentsWithStats(
             final_rails, connectivity=8
         )
@@ -198,13 +187,18 @@ class TrackDetector:
             if len(coords[0]) > 0:
                 avg_dist = np.mean(skel_dist[coords[0], coords[1]])
                 # Re-grow band around this specific distance
-                band = (np.abs(skel_dist - avg_dist) <= 1).astype(np.uint8) * 255
+                band = (
+                    np.abs(skel_dist - avg_dist) <= 1
+                ).astype(np.uint8) * 255
                 mask = cv.bitwise_or(mask, band)
         return mask
 
     # End Citation
 
-    def get_rail_centerline(self, rail_binary: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
+    def get_rail_centerline(
+            self, rail_binary: np.ndarray
+    ) -> Tuple[np.ndarray, np.ndarray]:
+        """Get rail centerline."""
         # First dilate
         kernel = cv.getStructuringElement(cv.MORPH_ELLIPSE, (15, 15))
         dilated = cv.dilate(rail_binary, kernel, iterations=2)
@@ -224,7 +218,7 @@ class TrackDetector:
     # Citation AI
 
     def remove_border_pixels(self, img, border=20):
-        """Set a border of width `border` to zero so edge artifacts are removed."""
+        """Set border of width `border` to zero so edge artifacts removed."""
         h, w = img.shape[:2]
         img[:border, :] = 0
         img[h-border:, :] = 0
