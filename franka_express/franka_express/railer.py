@@ -264,8 +264,7 @@ class Railer:
 
 
     async def get_sideshove_pose(
-            self, pose_st: PoseStamped, car_id: int, front: bool
-    ) -> PoseStamped:
+            self, pose_st: PoseStamped, car_id: int) -> PoseStamped:
         """Calculate bogie position in base frame."""
         car_info = self.carMeasurements[car_id]
         shove_pose = deepcopy(pose_st)
@@ -288,7 +287,7 @@ class Railer:
         ).get_parameter_value().double_value + self.GRIPPER_OFFSET
 
         preoutpose: PoseStamped = self.conductor.tf_buffer.transform(
-            shove_pose, 'base')
+            preshove_pose, 'base')
         outpose.pose.position.z = self.conductor.get_parameter(
             'railheight'
         ).get_parameter_value().double_value + self.GRIPPER_OFFSET

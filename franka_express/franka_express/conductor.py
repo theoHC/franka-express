@@ -204,7 +204,7 @@ class Conductor(Node):
         """Test car shove alignment."""
         carID = 1
         trackDistances = [-.1, 0.07]
-        car_info = self.carMeasurements[carID]
+        car_info = self.railer.carMeasurements[carID]
 
         Joint = self.interface.Planner.readyConfig
 
@@ -214,12 +214,28 @@ class Conductor(Node):
             vel_factor=0.2
         )
 
+        await self.mapper.Yolo_Scan_Scene()
+
         carDict = await self.mapper.scan_car_area()
         pose = await self.railer.scan_for_car(carID, carDict[carID])
         await self.railer.pickup_car(pose, self.railer.carMeasurements[carID])
         track_offset = trackDistances[0]
-        track_pose_st = self.build_track_pose(track_offset, car_info)
-        await self.railer.get_sideshove_pose(track_pose_st, carID)
+        track_pose_st = self.railer.build_track_pose(track_offset, car_info)
+        prepose, shovepose = await self.railer.get_sideshove_pose(track_pose_st, carID)
+
+        self.interface.Planner.planPathToPoseMsg(prepose, execImmediately=True)
+
+        await self.interface.Planner.planCartesianPath(
+            [shovepose],
+            execImmediately=True,
+            orientation=True
+        )
+
+        await self.interface.Planner.planCartesianPath(
+            [shovepose],
+            execImmediately=True,
+            orientation=True
+        )
 
         return res
     
