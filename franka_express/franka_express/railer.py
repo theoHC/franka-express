@@ -35,8 +35,12 @@ class Railer:
         self.interface = interface
 
         self.carMeasurements = {
-            1: self.genCarInfo(.0285, .048, .03, .0182, 0.048, True, 0.011, 0.03, 0.0),  # 40 ft reefer
-            2: self.genCarInfo(.03, .040/2, .01, .0191, 0.055, True, 0.011, 0.03, 0.0),  # nyc caboose
+            1: self.genCarInfo(
+                .029, .045, .03, .0182, 0.048, True, 0.011, 0.03, 0.0
+            ),  # 40 ft reefer
+            2: self.genCarInfo(
+                .0305, .048/2, .01, .0191, 0.055, True, 0.011, 0.03, 0.0
+            ),  # nyc caboose
         }
 
     async def rail(self, cars, trackFrame: str):
@@ -76,7 +80,9 @@ class Railer:
     # -------------------------------------------------------------------------
     # Scanning
 
-    async def scan_for_car(self, car_id: int, approx_location: np.ndarray) -> Pose:
+    async def scan_for_car(
+            self, car_id: int, approx_location: np.ndarray
+    ) -> Pose:
         """
         Move to scan position and locate car with camera.
 
@@ -91,7 +97,7 @@ class Railer:
             of the
         """
         scan_height = 0.3
-        scan2_height = 0.3
+        # scan2_height = 0.3
 
         scan_pose = Pose()
         scan_pose.orientation = self.DOWN_QUAT
@@ -101,14 +107,11 @@ class Railer:
             z=scan_height
         )
 
-        self.conductor.get_logger().info(
-            f'Moving to scan pose at ({scan_pose.position.x}, {scan_pose.position.y})')
         await self.move_to_pose(scan_pose)
 
         # Use vision to get precise car pose
         reported_pose: Pose = self.conductor.mapper.Yolo_Scan_Car(car_id)
 
-        self.conductor.get_logger().info(f'Car detected with orientation {reported_pose.orientation}')
         return reported_pose
 
     # Picking up the car
@@ -144,7 +147,9 @@ class Railer:
     # -------------------------------------------------------------------------
     # Placing car on track
 
-    def build_track_pose(self, track_offset: float, car_info: dict) -> PoseStamped:
+    def build_track_pose(
+            self, track_offset: float, car_info: dict
+    ) -> PoseStamped:
         """Build the target pose on the track in track frame."""
         pose_st = PoseStamped()
         pose_st.header.frame_id = 'track'
@@ -226,7 +231,7 @@ class Railer:
         await self.cartesian_move(bogie_pose_st.pose)
 
         # Grab bogie
-        await self.gripper_set(self.BOGIE_WIDTH + .0045)
+        await self.gripper_set(self.BOGIE_WIDTH + .0042)
 
         # Lift slightly
         lifted_pose = deepcopy(bogie_pose_st)
@@ -237,9 +242,9 @@ class Railer:
 
         sleep(.5)
 
-        await self.gripper_set(self.BOGIE_WIDTH + .0045)
+        await self.gripper_set(self.BOGIE_WIDTH + .0042)
 
-        #add pause
+        # add pause
         sleep(.5)
         # Set back down
 
@@ -253,7 +258,9 @@ class Railer:
         # Release
         await self.gripper_set(0.06)
 
-    async def get_bogie_pose(self, pose_st: PoseStamped, car_id: int, front: bool) -> PoseStamped:
+    async def get_bogie_pose(
+            self, pose_st: PoseStamped, car_id: int, front: bool
+    ) -> PoseStamped:
         """Calculate bogie position in base frame."""
         car_info = self.carMeasurements[car_id]
         bogie_pose = deepcopy(pose_st)
@@ -270,7 +277,7 @@ class Railer:
         outpose: PoseStamped = self.conductor.tf_buffer.transform(
             bogie_pose, 'base')
         outpose.pose.position.z = .0435 + self.GRIPPER_OFFSET
-        
+
         return outpose
 
     async def throw_switch(self, boxdict, SwitchFWD=True):
@@ -285,7 +292,7 @@ class Railer:
         switch_offset_negy = 0.038  # y distance to lower part of box
         switch_offset_posy = 0.051  # y distance to upper part of box
         switch_lower_height = 0.048 + planning_board_height
-        switch_upper_height = 0.061 + planning_board_height
+        # switch_upper_height = 0.061 + planning_board_height
 
         waypoints = []
 
@@ -312,9 +319,15 @@ class Railer:
             execImmediately=True
         )
         # Now we plan cartesian path to just below the switch if its in FWD
-        z_diff = switch_upper_height - switch_lower_height + self.GRIPPER_OFFSET
+        z_diff = (
+            switch_pose.position.y + switch_offset_posy
+            - switch_pose.position.y - switch_offset_negy
+        )
         # The direction will be in the y, can ensure that with placement
-        y_diff = (switch_pose.position.y + switch_offset_posy) - (switch_pose.position.y - switch_offset_negy)
+        y_diff = (
+            switch_pose.position.y + switch_offset_posy
+            - switch_pose.position.y - switch_offset_negy
+        )
         # slice each into 10 points
         start_y = switch_pose.position.y - switch_offset_negy
         start_z = switch_lower_height + self.GRIPPER_OFFSET
@@ -345,7 +358,7 @@ class Railer:
         start_flippingPose = Pose()
         start_flippingPose.position.x = switch_pose.position.x - 0.025
         start_flippingPose.position.y = start_y
-        start_flippingPose.position.z = start_z + self.GRIPPER_OFFSET# to avoid the switch when moving down
+        start_flippingPose.position.z = start_z + self.GRIPPER_OFFSET
         start_flippingPose.orientation.x = 1.0
         start_flippingPose.orientation.y = 0.0
         start_flippingPose.orientation.z = 0.0
@@ -353,7 +366,6 @@ class Railer:
         # Close the grippers
         await self.gripper_set(0.0)
         self.conductor.get_logger().info('moving to flipping pose')
-        self.conductor.get_logger().info(f'flipping pose is {start_flippingPose}')
         await self.interface.Planner.planCartesianPath(
             [start_flippingPose],
             execImmediately=True,

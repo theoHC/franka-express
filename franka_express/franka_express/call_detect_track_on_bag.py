@@ -17,7 +17,7 @@ def main():
     # Setup Paths
     pkg_dir = Path(__file__).resolve().parent
     ws_dir = pkg_dir.parents[3]
-    bag_path = ws_dir /'data/track_data_real/track_data/trackscan/trackscan/trackscan_0.mcap'
+    bag_path = ws_dir / 'data/track_data_real/track_data/trackscan/trackscan/trackscan_0.mcap'
 
     # Initialize
     bridge = CvBridge()
@@ -31,11 +31,13 @@ def main():
         for msg_data in reader:
             if msg_data.channel.topic == '/camera/camera/color/image_raw':
                 # Decode Ima
-                cv_img = bridge.imgmsg_to_cv2(msg_data.ros_msg, desired_encoding='bgr8')
+                cv_img = bridge.imgmsg_to_cv2(
+                    msg_data.ros_msg, desired_encoding='bgr8'
+                )
                 poses = detector.detect_track(cv_img)
 
                 detector.visualize(cv_img)
-                
+
                 # Print poses
                 if len(poses) > 0:
                     avg_pos = np.mean(np.array(poses)[:, :2], axis=0)
@@ -44,6 +46,7 @@ def main():
                 key = cv.waitKey(1)
                 if key == ord('q'):
                     return
+
 
 if __name__ == '__main__':
     main()

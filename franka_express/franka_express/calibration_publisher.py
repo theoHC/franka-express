@@ -12,9 +12,12 @@ import tf2_ros
 
 
 class CalibrationPublisher(Node):
+    """Class to publish our calibration."""
+
     """Class for calibration publisher."""
 
     def __init__(self):
+        """Initialize variables, services, and callbacks."""
         """Define the translations and rotations."""
         super().__init__('static_transform_publisher_delayed')
 

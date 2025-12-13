@@ -5,7 +5,9 @@ from franka_express import mapper, railer
 
 from geometry_msgs.msg import Point, Pose
 
-# from MoveItPythonAPI.motion_planning.motion_planning.motionplanninginterface import MotionPlanningInterface
+# from MoveItPythonAPI.motion_planning.motion_planning.motionplanninginterface import (
+#     MotionPlanningInterface
+# )
 from motion_planning.motionplanninginterface import MotionPlanningInterface
 
 import numpy as np
@@ -57,7 +59,7 @@ class Conductor(Node):
         self.tf_listener = tf2_ros.TransformListener(self.tf_buffer, self)
 
         # Create service for cleaning the scene
-        self.clean_client = self.create_client(Trigger, "/clean_scene")
+        self.clean_client = self.create_client(Trigger, '/clean_scene')
 
         self.mapper = mapper.Mapper(self, self.interface)
         self.railer = railer.Railer(self, self.interface)
@@ -165,11 +167,11 @@ class Conductor(Node):
         carID = 2
 
         Joint = self.interface.Planner.readyConfig
-        
+
         await self.interface.Planner.planPathToConfig(
             Joint,
             execImmediately=True,
-            vel_factor = 0.2
+            vel_factor=0.2
         )
 
         carDict = await self.mapper.scan_car_area()
@@ -203,7 +205,9 @@ class Conductor(Node):
         place_pose.position = Point(x=0.4, y=0.0, z=0.1)
         place_pose.orientation = self.railer.TRACK_PLACE_QUAT
 
-        await self.interface.Planner.planPathToPoseMsg(place_pose, execImmediately=True)
+        await self.interface.Planner.planPathToPoseMsg(
+            place_pose, execImmediately=True
+        )
 
         return res
 
@@ -213,7 +217,9 @@ class Conductor(Node):
         over_track_pose.position = Point(x=0.4, y=0.0, z=0.3)
         over_track_pose.orientation = self.railer.TRACK_PLACE_QUAT
 
-        await self.interface.Planner.planPathToPoseMsg(over_track_pose, execImmediately=True)
+        await self.interface.Planner.planPathToPoseMsg(
+            over_track_pose, execImmediately=True
+        )
 
         return res
 
@@ -286,7 +292,7 @@ class Conductor(Node):
         await self.railer.railer_gripperop(width.data)
 
     async def test_switch(self, req, res):
-        '''Test throwing the switch.'''
+        """Test throwing the switch."""
         boxdict = await self.mapper.scan_box()
         self.mapper.confidence = 0.3
 
