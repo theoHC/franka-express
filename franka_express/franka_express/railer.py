@@ -283,11 +283,15 @@ class Railer:
         # Transform to base frame
         outpose: PoseStamped = self.conductor.tf_buffer.transform(
             shove_pose, 'base')
-        outpose.pose.position.z = .0415 + self.GRIPPER_OFFSET
+        outpose.pose.position.z = self.conductor.get_parameter(
+            'railheight'
+        ).get_parameter_value().double_value + self.GRIPPER_OFFSET
 
         preoutpose: PoseStamped = self.conductor.tf_buffer.transform(
             shove_pose, 'base')
-        outpose.pose.position.z = .0415 + self.GRIPPER_OFFSET
+        outpose.pose.position.z = self.conductor.get_parameter(
+            'railheight'
+        ).get_parameter_value().double_value + self.GRIPPER_OFFSET
 
         return preoutpose, outpose
 
