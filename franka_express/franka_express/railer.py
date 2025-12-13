@@ -369,7 +369,7 @@ class Railer:
             execImmediately=True,
             orientation=True
             )
-        sleep(3)
+        sleep(6)
         waypoints_rev = []
         self.conductor.get_logger().info('Reverse')
         for pose in reversed(waypoints):
