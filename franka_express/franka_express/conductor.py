@@ -227,9 +227,9 @@ class Conductor(Node):
         """Test car shove alignment."""
         carID = 1
         prevPose, shovePose = await self.railer.get_sideshove_pose(self.railheight, carID)
-        self.railer.cartesian_move(prevPose)
+        await self.railer.cartesian_move(prevPose)
         time.sleep(2)
-        self.railer.cartesian_move(shovePose)
+        await self.railer.cartesian_move(shovePose)
 
         return res
 
