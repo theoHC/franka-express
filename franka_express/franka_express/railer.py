@@ -332,7 +332,6 @@ class Railer:
             way_pose.orientation.y = 0.0
             way_pose.orientation.z = 0.0
             way_pose.orientation.w = 0.0
-            self.conductor.get_logger().info(f'y is {way_pose.position.y}, z = {way_pose.position.z}, x is {way_pose.position.x}')
             waypoints.append(way_pose)
 
         if not SwitchFWD:
@@ -361,7 +360,18 @@ class Railer:
             orientation=True
         )
         sleep(3)
-        self.conductor.get_logger().info("Flipping the switch")
+        self.conductor.get_logger().info('Flipping the switch')
+        await self.interface.Planner.planCartesianPath(
+            waypoints,
+            execImmediately=True,
+            orientation=True
+            )
+        sleep(6)
+        waypoints_rev = []
+        self.conductor.get_logger().info('Reverse')
+        for pose in reversed(waypoints):
+            waypoints_rev.append(pose)
+        waypoints = waypoints_rev
         await self.interface.Planner.planCartesianPath(
             waypoints,
             execImmediately=True,
