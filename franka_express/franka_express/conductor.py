@@ -60,6 +60,11 @@ class Conductor(Node):
             'railheight'
         ).get_parameter_value().double_value
 
+        self.declare_parameter('shovedistance', -0.19)
+        self.shovedistance = self.get_parameter(
+            'shovedistance'
+        ).get_parameter_value().double_value
+
         self.tf_listener = tf2_ros.TransformListener(self.tf_buffer, self)
 
         # Create service for cleaning the scene
