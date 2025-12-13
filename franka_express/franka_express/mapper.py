@@ -175,7 +175,7 @@ class Mapper:
         # Move to car staging area pose
         car_staging_pose = Pose()
         car_staging_pose.position.x = 0.0
-        car_staging_pose.position.y = 0.4  # this is a guess
+        car_staging_pose.position.y = 0.45  # this is a guess
         car_staging_pose.position.z = 0.44  # Same height as ready
         car_staging_pose.orientation = Quaternion(x=1.0, y=0.0, z=0.0, w=0.0)
         await self.interface.Planner.planPathToPoseMsg(
@@ -285,7 +285,7 @@ class Mapper:
         trackPose, _ = await self.scanTrack(isFinal=False)
 
         BaseFrameTrackPose = await self.goToPointRelToPose(
-            trackPose, 'track', 0.0, -.05, .3)
+            trackPose, 'track', 0.0, -.07, .3)
 
         self.trackBaseRot = -1 * R.from_quat(
             [BaseFrameTrackPose.pose.orientation.x,
