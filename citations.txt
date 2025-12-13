@@ -1,10 +1,14 @@
-https://github.com/JMU-ROBOTICS-VIVA/ros2_aruco/tree/main/ros2_aruco accessed 11/19
-https://automaticaddison.com/how-to-publish-tf-between-an-aruco-marker-and-a-camera/ accesssed 11/19
+Citation [1] - https://github.com/JMU-ROBOTICS-VIVA/ros2_aruco/tree/main/ros2_aruco accessed 11/19
+Citation [2] - https://automaticaddison.com/how-to-publish-tf-between-an-aruco-marker-and-a-camera/ accesssed 11/19
 
-https://robotics.stackexchange.com/questions/103118/ros2-launch-nodes-in-a-specific-order
+Citation [3] - https://robotics.stackexchange.com/questions/103118/ros2-launch-nodes-in-a-specific-order
 
-https://stackoverflow.com/questions/64396183/opencv-find-a-middle-line-of-a-contour-python
+Citation [4] - https://stackoverflow.com/questions/64396183/opencv-find-a-middle-line-of-a-contour-python
 
-https://dsp.stackexchange.com/questions/4868/contour-and-area-raw-spatial-and-central-image-moments#8521
+Citation [5] - https://dsp.stackexchange.com/questions/4868/contour-and-area-raw-spatial-and-central-image-moments#8521
 
-https://www.youtube.com/watch?v=iRTuCYx6quQ
+Citations [6] - https://www.youtube.com/watch?v=iRTuCYx6quQ
+
+Citation [7] - ChatGPT. OpenAI. Used on 12/12/2025. Context: Assistance with Traceback errors
+
+Citation [8] - Sayantony. Assistance with the car location averager function.

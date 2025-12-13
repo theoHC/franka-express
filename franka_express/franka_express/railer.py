@@ -11,8 +11,6 @@ import numpy as np
 import rclpy
 from rclpy.node import Node
 
-from motion_planning.motionplanninginterface import MotionPlanningInterface
-
 # from scipy.spatial.transform import Rotation as R
 
 
@@ -47,11 +45,6 @@ class Railer:
         Given the approximate location of each car, find its exact location,
         pick it up, put it on a designated spot on the track, and align bogies
         with the rails.
-
-        Args:
-            cars: dict mapping car_id to approximate location array
-            trackFrame: name of track frame
-            trackLen: length of track in meters
         """
         trackDistances = [-.1, 0.07]
 
@@ -64,7 +57,7 @@ class Railer:
             car_pose = await self.scan_for_car(car_id, approx_location)
 
             # Pick up the car
-            await self.pickup_car(car_pose, car_info) 
+            await self.pickup_car(car_pose, car_info)
 
             # Move car to track position
             track_offset = trackDistances[i]
@@ -86,12 +79,6 @@ class Railer:
         Move to a pose such that the car is approximately aligned with the
         center of the camera frame in order to get the most accurate
         location information possible (e.g. mimize perspective distortion).
-
-        Args:
-        ----
-            car_id: Number correspoinding with the car being scanned for
-            approx_location: numpy array containing the approximate x, y, and z coords
-            of the
         """
         scan_height = 0.3
         # scan2_height = 0.3
@@ -276,7 +263,8 @@ class Railer:
         return outpose
 
     async def throw_switch(self, boxdict, SwitchFWD=True):
-        """Take in the pose of the bounding box.
+        """
+        Take in the pose of the bounding box.
 
         Moves the bot to the initial position of the box with a dictionary
         Moves to a pose with an offset from the switch such that moving in a
