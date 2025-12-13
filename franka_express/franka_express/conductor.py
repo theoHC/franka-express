@@ -55,12 +55,12 @@ class Conductor(Node):
 
         self.tf_buffer = tf2_ros.Buffer()
 
-        self.declare_parameter('railheight', 0.0628)  # default 0.1
+        self.declare_parameter('railheight', 0.0623)  # default 0.1
         self.railheight = self.get_parameter(
             'railheight'
         ).get_parameter_value().double_value
 
-        self.declare_parameter('shovedistance', -0.19)
+        self.declare_parameter('shovedistance', -0.018)
         self.shovedistance = self.get_parameter(
             'shovedistance'
         ).get_parameter_value().double_value
@@ -224,8 +224,8 @@ class Conductor(Node):
         carDict = await self.mapper.scan_car_area()
         pose = await self.railer.scan_for_car(carID, carDict[carID])
         await self.railer.pickup_car(pose, self.railer.carMeasurements[carID])
-        track_offset = trackDistances[0]
-        track_pose_st = self.railer.build_track_pose(track_offset, car_info)
+        # track_offset = trackDistances[0]
+        track_pose_st = self.railer.build_track_pose(0, car_info)
         prepose, shovepose = await self.railer.get_sideshove_pose(track_pose_st, carID)
 
         await self.interface.Planner.planPathToPoseMsg(prepose, execImmediately=True)
@@ -254,6 +254,10 @@ class Conductor(Node):
         await self.railer.cartesian_move(prevPose.pose)
         time.sleep(2)
         await self.railer.cartesian_move(shovePose.pose)
+
+        await self.railer.cartesian_move(prevPose.pose)
+
+        await self.railer.place_car_on_track(1, track_pose_st)
 
         return res
 
