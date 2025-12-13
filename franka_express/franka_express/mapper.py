@@ -4,6 +4,7 @@ from enum import auto, Enum
 
 import math
 from pathlib import Path
+from time import sleep
 
 import cv2 as cv
 
@@ -36,8 +37,6 @@ from tf2_ros.transform_broadcaster import (
     TransformBroadcaster,
     TransformStamped,
 )
-
-from time import sleep
 
 from ultralytics import YOLO
 

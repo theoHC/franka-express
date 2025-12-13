@@ -26,7 +26,6 @@ class TrainDetector(Node):
     def __init__(self):
         """Initialize variables, services, and callbacks."""
         super().__init__('live_yolo_node')
-
         # Find current folder
         pkg_dir = Path(__file__).resolve().parent
 
@@ -88,17 +87,9 @@ class TrainDetector(Node):
             # Draw Bounding Boxes
             annotated_frame = results[0].plot()
 
-            corners = results[0].obb.xyxyxyxy      # numpy array [4,2]
-
             Id_list = results[0].obb.cls  # Ids of the cars in the image
 
             print(f'result is {Id_list[0]}')
-            # print(f'annotated frame: {annotated_frame}')
-            # names = results[0].names
-            # print(f'Names are {names}')
-
-            u = int(corners[:, 0].mean())  # average x of 4 corners
-            v = int(corners[:, 1].mean())  # average y of 4 corners
 
             # print(f'center x: {u}, and center y: {v}')
             depth = self.bridge.imgmsg_to_cv2(
@@ -228,7 +219,7 @@ def get_depth_center(depth_img, corners, color_img=None, fill_value=0):
     # Filter depth to focus on car top (narrow range)
     min_d = max(center_depth - 40, 0)  # Narrower range for car top
     max_d = center_depth + 20
-    
+
     range_mask = (masked_depth >= min_d) & (masked_depth <= max_d)
     hsv_filter = (range_mask.astype(np.uint8) * 255)
     masked_depth[hsv_filter == 0] = 0

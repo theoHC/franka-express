@@ -1,11 +1,8 @@
 """Launch necessary files for motion_planning."""
 
-import os
-
 from launch.actions import IncludeLaunchDescription
 from launch.substitutions import PathJoinSubstitution
 
-import launch_ros
 from launch_ros.actions import Node
 from launch_ros.substitutions import FindPackageShare
 
@@ -20,11 +17,6 @@ def generate_launch_description():
     ).to_moveit_configs()
     description = generate_demo_launch(moveit_config)
     # Getting full path to the package
-    pkgPath = launch_ros.substitutions.FindPackageShare(
-        package='franka_express'
-    ).find('franka_express')
-    # Full path to the yaml file that has the parameters for the scene
-    yamlPath = os.path.join(pkgPath, 'config/planning_scene.yaml')
 
     description.add_action(
         IncludeLaunchDescription(

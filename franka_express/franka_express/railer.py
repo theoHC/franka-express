@@ -14,8 +14,6 @@ from rclpy.node import Node
 # import transforms3d
 # from tf2_ros.transform_broadcaster import TransformBroadcaster
 
-from motion_planning.motionplanninginterface import MotionPlanningInterface
-
 # from scipy.spatial.transform import Rotation as R
 
 
@@ -67,7 +65,7 @@ class Railer:
             car_pose = await self.scan_for_car(car_id, approx_location)
 
             # Pick up the car
-            await self.pickup_car(car_pose, car_info) 
+            await self.pickup_car(car_pose, car_info)
 
             # Move car to track position
             track_offset = trackDistances[i]

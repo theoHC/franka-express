@@ -1,6 +1,10 @@
-from setuptools import find_packages, setup
-import os
+"""Setup file."""
+
 from glob import glob
+
+import os
+
+from setuptools import find_packages, setup
 
 package_name = 'franka_express'
 
