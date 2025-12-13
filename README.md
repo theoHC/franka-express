@@ -1,4 +1,4 @@
-# Northwest by Northwestern Train Company
+# Northwest by Northwestern Railway
 
 # Authors: Theo Coulson, Andnet DeBour, and Derek Dietz
 
