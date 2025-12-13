@@ -22,7 +22,8 @@ class DetectorConfig:
 
 
 class TrackDetector:
-    """Detect track rails in an image and generates path poses (x, y, theta).
+    """
+    Detect track rails in an image and generates path poses (x, y, theta).
 
     uses skeletonization and spline interpolation.
     """
@@ -104,11 +105,7 @@ class TrackDetector:
     # Core Image Processing  #########
 
     def get_centerline_xy(self, centerline_mask):
-        """Return (x, y) points along centerline. Fast - unordered.
-
-        Returns:
-            np.ndarray shape (N, 2) with [x, y] columns.
-        """
+        """Return (x, y) points along centerline. Fast - unordered."""
         ys, xs = np.where(centerline_mask > 0)
         return np.column_stack((xs, ys))
 

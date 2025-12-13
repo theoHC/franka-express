@@ -115,11 +115,11 @@ class Mapper:
         self.trackBaseRot = 0
 
     async def scan_box(self):
-        """Functions similarly to scan_car_area.
+        """
+        Functions similarly to scan_car_area.
 
         Moves the end effector to the switch areaand scans until it
         grabs 50 poses and averages them.
-        Returns: dict of 1 with box id and xyz + quaternon
         """
         # Move to the approx pose of the box, hardcoded.
         self.state = State.Scan
@@ -168,11 +168,7 @@ class Mapper:
         self.delay_scene.cancel()
 
     async def scan_car_area(self):
-        """Move to the car staging area and scans for cars.
-
-        Returns: outDict - dictionary of cars with key as car_id and
-        value as 7 vector containing xyz and qx,qy,qz,qw
-        """
+        """Move to the car staging area and scans for cars."""
         # SCAN CAR SHOULD NOW MOVE TO THE CAR LOADING AREA, TO THE LEFT OF BASE
         # Move to car staging area pose
         car_staging_pose = Pose()
@@ -219,10 +215,7 @@ class Mapper:
         return outDict
 
     async def Yolo_Scan_Scene(self, newTrackflow=True):
-        """Scan the locomotive and then the track.
-
-        Returns: Track Pose and track length
-        """
+        """Scan the locomotive and then the track."""
         Joint = self.interface.Planner.readyConfig
         await self.interface.Planner.planPathToConfig(
             Joint,
@@ -306,7 +299,8 @@ class Mapper:
 
     async def goToPointRelToPose(
             self, inpose, framename, x_offset, y_offset, z_height):
-        """Generate a transform in the tf tree in the base frame.
+        """
+        Generate a transform in the tf tree in the base frame.
 
         :param inpose: Pose to be transformed
         :param framename: frame name
@@ -356,11 +350,11 @@ class Mapper:
         return BaseFrameTargetPose
 
     async def scanTrack(self, isFinal=True):
-        """Scan the track until 50 points have been collected.
+        """
+        Scan the track until 50 points have been collected.
 
         After which publishes the average transform to the tf tree
         :param isFinal: Description
-        :returns: Track Pose, Track Length, and the rotation angle of the track
         """
         # TODO Not sure what isFinal does
         self.state = State.Track
@@ -414,12 +408,10 @@ class Mapper:
             return trackPose, trackRot
 
     def Yolo_Scan_Car(self, car):
-        """Scan a single car.
+        """
+        Scan a single car.
 
         :param car: Class id of the car
-
-        Returns a pose at the center of the car, with z facing down,
-        rotated s.t. x is along the axis of the car
         """
         self.state = State.Car
         self.objpointsbuffer = {}
@@ -459,7 +451,8 @@ class Mapper:
         return pose
 
     def getLenOfOPB(self):
-        """Get the max length of the object point buffer.
+        """
+        Get the max length of the object point buffer.
 
         Return the length as an int
         """
@@ -470,10 +463,7 @@ class Mapper:
         return maxLen
 
     def carloc_averager(self, carlocs):
-        """Output an averaged pose given a list of poses.
-
-        returns: The averaged pose
-        """
+        """Output an averaged pose given a list of poses."""
         posarr = []
         # Begin_Citation: Sayantony ######
         A = np.zeros((4, 4))
@@ -501,7 +491,8 @@ class Mapper:
         return outPose
 
     def tf_publisher(self, pose, frame_id, name, Id):
-        """Publish a frame on the tf tree.
+        """
+        Publish a frame on the tf tree.
 
         :param pose: 6 Vector of pose
         :param frame_id: Parent frame, usually base
@@ -571,13 +562,13 @@ class Mapper:
             self.track_detector(cv_img_rgb, cv_img_depth, t_base)
 
     def image_to_base_pose(self, imx, imy, depthimg, t_base):
-        """Convert a pixel image to a point in base frame.
+        """
+        Convert a pixel image to a point in base frame.
 
         :param imx: X coordinate of the pixel
         :param imy: Y coordinate of the pixel
         :param depthimg: depth image of the pixel
         :param t_base: Transform to the base frame
-        Returns: Point in the base frame
         """
         if (
             imx < 0
@@ -610,7 +601,8 @@ class Mapper:
         return point_base
 
     def track_detector(self, colorimg, depthimg, t_base):
-        """Populate dictionary with poses of the track and publishes tf frame.
+        """
+        Populate dictionary with poses of the track and publishes tf frame.
 
         :param colorimg: The color image from the camera
         :param depthimg: The depth image from the camera
@@ -713,7 +705,8 @@ class Mapper:
         pass
 
     def buffer_carpose(self, center, cartype, cv_img_depth, t_base):
-        """Populate a dict of each detected object with its pose.
+        """
+        Populate a dict of each detected object with its pose.
 
         :param center: A list containing the x and y coords of
         the center of the object and a four vect of its quaternion.
@@ -765,7 +758,8 @@ class Mapper:
                 self.objpointsbuffer[cartype] = car_pose_list
 
     def info_callback(self, info_msg):
-        """Get the camera intrisics from the cameraInfo topic.
+        """
+        Get the camera intrisics from the cameraInfo topic.
 
         :param info_msg: image from the cv2 pipeline
         """
@@ -779,14 +773,7 @@ class Mapper:
         self.cy = self.intrinsic_mat[1, 2]
 
     def QuatFromBoundingBox(self, result):
-        """Given a bounding box, return a list of centers.
-
-        param: result - A Torch Tensor containing the obb information
-
-        Args:
-            result (_type_): YOLO result
-        """
-        # TODO get rid of this?
+        """Given a bounding box, return a list of centers."""
         center_quat_list = []
         # Citation $$$$$$$$$
         #  https://www.robotexchange.io/t/how-to-use-orientated-bounding-boxes-obb-using-yolo/3049
@@ -820,12 +807,7 @@ class Mapper:
         return center_quat_list
 
     def QuatFromLongEdge(self, result):
-        """Given the corners of a bounding box, calculate the centers.
-
-        Returns: A list of the centerx, centery, and a list of the quaternion.
-        Args:
-            result (_type_): YOLO result
-        """
+        """Given the corners of a bounding box, calculate the centers."""
         # Get corners from the bounding box, will be a tensor object
         centerslist = []
         # obb = result[0].obb
@@ -875,15 +857,7 @@ class Mapper:
 
 
 def pose_to_transform(pose: Pose) -> Transform:
-    """
-    Convert a ROS2 Pose message to a Transform message.
-
-    Args:
-        pose (Pose): geometry_msgs/msg/Pose input
-
-    Returns:
-        Transform: geometry_msgs/msg/Transform with the same trans and rot
-    """
+    """Convert a ROS2 Pose message to a Transform message."""
     tf = Transform()
 
     # Position → Translation

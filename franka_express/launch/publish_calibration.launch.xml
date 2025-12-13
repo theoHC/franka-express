@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <launch>
+    <include file="$(find realsense2_camera)/launch/rs_launch.py"/>
     <node pkg="easy_handeye2"
           exec="handeye_publisher"
           output="screen">
         <param name="name" value="franka_calib"/>
     </node>
 </launch>
-<include file="$(find realsense2_camera)/launch/rs_launch.py"/>

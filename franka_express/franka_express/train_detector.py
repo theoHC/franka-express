@@ -153,7 +153,8 @@ class TrainDetector(Node):
 
 
 def get_depth_center(depth_img, corners, color_img=None, fill_value=0):
-    """Mask everything outside a quadrilateral bounding box in a depth image.
+    """
+    Mask everything outside a quadrilateral bounding box in a depth image.
 
     Parameters
     ----------
@@ -176,6 +177,7 @@ def get_depth_center(depth_img, corners, color_img=None, fill_value=0):
         (x, y) centroid coordinates of the car top contour
     color_img_with_center : np.ndarray
         RGB image with center dot drawn (if color_img provided)
+
     """
     # Ensure corners are int32 and correct shape for OpenCV
     pts = np.array(corners, dtype=np.int32).reshape((-1, 1, 2))
