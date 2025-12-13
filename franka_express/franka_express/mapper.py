@@ -34,6 +34,8 @@ from tf2_ros.transform_broadcaster import (
     TransformStamped,
 )
 
+from time import sleep
+
 from ultralytics import YOLO
 
 
@@ -420,6 +422,8 @@ class Mapper:
         self.state = State.Car
         self.objpointsbuffer = {}
 
+        sleep(1.5)
+
         # Spin till we have 50 candidates for at least one class
         while self.getLenOfOPB() < 50:
             spin_once(self.node)
@@ -701,7 +705,7 @@ class Mapper:
         """
         corners, quat = center
 
-        _, _, pos = get_depth_center(cv_img_depth, corners)
+        _, _, pos, _ = get_depth_center(cv_img_depth, corners)
 
         cx, cy = pos
 
