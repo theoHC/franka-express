@@ -10,9 +10,6 @@ import numpy as np
 
 import rclpy
 from rclpy.node import Node
-# import tf2_ros
-# import transforms3d
-# from tf2_ros.transform_broadcaster import TransformBroadcaster
 
 from motion_planning.motionplanninginterface import MotionPlanningInterface
 
@@ -219,13 +216,14 @@ class Railer:
             f'Seating back bogie at {back_bogie_pose.pose.position}')
         await self.seat_single_bogie(back_bogie_pose)
 
-        back_bogie_pose.pose.position.z = .2
+        back_bogie_pose.pose.z = 0.3
 
         await self.cartesian_move(back_bogie_pose.pose)
 
+
     async def seat_single_bogie(self, bogie_pose_st: PoseStamped):
         """Grab a bogie, lift slightly, and reseat it on the rails."""
-        lift_height = 0.005  # 3mm lift
+        lift_height = 0.007  # small lift
 
         # Move to bogie
         await self.cartesian_move(bogie_pose_st.pose)
@@ -238,14 +236,11 @@ class Railer:
         lifted_pose.pose.position.z += lift_height
         await self.cartesian_move(lifted_pose.pose, vel_factor=0.05)
 
-        await self.gripper_set(self.BOGIE_WIDTH)
-
-        sleep(.5)
+        await self.gripper_set(self.BOGIE_WIDTH - .001)
 
         await self.gripper_set(self.BOGIE_WIDTH + .0042)
 
         # add pause
-        sleep(.5)
         # Set back down
 
         lifted_pose = deepcopy(bogie_pose_st)
