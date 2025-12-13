@@ -254,7 +254,7 @@ class Conductor(Node):
         await self.interface.Planner.planPathToConfig(
             Joint,
             execImmediately=True,
-            vel_factor=.3
+            vel_factor=.5
         )
 
         _, trackPose = await self.mapper.Yolo_Scan_Scene()

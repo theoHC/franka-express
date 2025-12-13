@@ -135,7 +135,7 @@ class Mapper:
         await self.interface.Planner.planPathToPoseMsg(
             box_approx_pose,
             execImmediately=True,
-            vel_factor=0.13
+            vel_factor=0.3
         )
 
         self.objpointsbuffer = {}  # Reinitialize since this is the final step
@@ -270,7 +270,8 @@ class Mapper:
 
         await self.node.interface.Planner.planPathToPoseMsg(
             LocoScanPose,
-            execImmediately=True)
+            execImmediately=True,
+            vel_factor=0.3)
 
         LocoPose = self.Yolo_Scan_Car(0)
 
@@ -352,7 +353,7 @@ class Mapper:
         BaseFrameTargetPose.pose.position.z = z_height
 
         await self.node.interface.Planner.planPathToPoseMsg(
-            BaseFrameTargetPose, execImmediately=True)
+            BaseFrameTargetPose, execImmediately=True, vel_factor=.3)
 
         return BaseFrameTargetPose
 
