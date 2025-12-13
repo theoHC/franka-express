@@ -55,7 +55,7 @@ class Conductor(Node):
 
         self.tf_buffer = tf2_ros.Buffer()
 
-        self.declare_parameter('railheight', 0.3)  # default 0.1
+        self.declare_parameter('railheight', 0.0415)  # default 0.1
         self.railheight = self.get_parameter(
             'railheight'
         ).get_parameter_value().double_value
