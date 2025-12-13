@@ -145,6 +145,14 @@ class Conductor(Node):
             self.test_switch,
             callback_group=self.cbgroup
         )
+
+        self.create_service(
+            Empty,
+            '/test_shove',
+            self.test_shove_alignment,
+            callback_group=self.cbgroup
+        )
+
         self.last_image = None
 
         self.create_subscription(
@@ -180,6 +188,29 @@ class Conductor(Node):
         carDict = await self.mapper.scan_car_area()
         pose = await self.railer.scan_for_car(carID, carDict[carID])
         await self.railer.pickup_car(pose, self.railer.carMeasurements[carID])
+
+        return res
+    
+    async def test_shove_alignment(self, req, res):
+        """Test car shove alignment."""
+        carID = 1
+        trackDistances = [-.1, 0.07]
+        car_info = self.carMeasurements[carID]
+
+        Joint = self.interface.Planner.readyConfig
+
+        await self.interface.Planner.planPathToConfig(
+            Joint,
+            execImmediately=True,
+            vel_factor=0.2
+        )
+
+        carDict = await self.mapper.scan_car_area()
+        pose = await self.railer.scan_for_car(carID, carDict[carID])
+        await self.railer.pickup_car(pose, self.railer.carMeasurements[carID])
+        track_offset = trackDistances[0]
+        track_pose_st = self.build_track_pose(track_offset, car_info)
+        await self.railer.get_sideshove_pose(pose, carID)
 
         return res
 
