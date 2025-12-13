@@ -2,7 +2,7 @@
 
 # Authors: Theo Coulson, Andnet DeBour, and Derek Dietz
 
-This project involves fine manipulation of Bachman model train cars. The robot will first identify, then pick and place two model cars into a Bachman track rail. The robot is also capable of coupling the two trains together and running them with the assistance of a powered locomotive.
+This project involves fine manipulation of Bachman model train cars. The robot will first identify, then pick and place two model cars into a Bachman track rail. The robot is also capable of coupling the two trains together and running them with the assistance of a powered locomotive. After this, the robot will move to the Bachman train control box and flip the switch to run the locomotive. 
 
 ## Quickstart Guide
 ```bash
