@@ -23,6 +23,8 @@ from std_msgs.msg import Float64
 
 from std_srvs.srv import Empty, Trigger
 
+import time 
+
 import tf2_ros
 # from tf2_ros import (
 #     ConnectivityException,
@@ -153,6 +155,13 @@ class Conductor(Node):
             callback_group=self.cbgroup
         )
 
+        self.create_service(
+            Empty,
+            '/test_shove_height',
+            self.test_shove_height,
+            callback_group=self.cbgroup
+        )
+
         self.last_image = None
 
         self.create_subscription(
@@ -227,6 +236,16 @@ class Conductor(Node):
             execImmediately=True,
             orientation=True
         )
+
+        return res
+    
+    async def test_shove_height(self, req, res):
+        """Test car shove alignment."""
+        carID = 1
+        prevPose, shovePose = await self.railer.get_sideshove_pose(self.railheight, carID)
+        self.railer.cartesian_move(prevPose)
+        time.sleep(2)
+        self.railer.cartesian_move(shovePose)
 
         return res
 
