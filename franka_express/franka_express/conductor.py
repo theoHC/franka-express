@@ -210,7 +210,7 @@ class Conductor(Node):
         await self.railer.pickup_car(pose, self.railer.carMeasurements[carID])
         track_offset = trackDistances[0]
         track_pose_st = self.build_track_pose(track_offset, car_info)
-        await self.railer.get_sideshove_pose(pose, carID)
+        await self.railer.get_sideshove_pose(track_pose_st, carID)
 
         return res
 
