@@ -167,6 +167,14 @@ class Conductor(Node):
             callback_group=self.cbgroup
         )
 
+        self.create_service(
+            Empty,
+            '/place_on_track',
+            self.test_shove_height,
+            callback_group=self.cbgroup
+        )
+
+
         self.last_image = None
 
         self.create_subscription(
@@ -175,6 +183,7 @@ class Conductor(Node):
             self.image_callback,
             qos_profile=10,
         )
+
 
     def image_callback(self, msg):
         """Get the images from the cv2 pipeline."""
@@ -206,7 +215,8 @@ class Conductor(Node):
         return res
     
     async def test_shove_alignment(self, req, res):
-        """Test car shove alignment."""
+        """Test car shove alignment."""        carID = 1
+        track_pose_st = self.railer.build_track_pose(0, self.railer.carMeasurements[carID])
         carID = 1
         trackDistances = [-.1, 0.07]
         car_info = self.railer.carMeasurements[carID]
@@ -257,9 +267,12 @@ class Conductor(Node):
 
         await self.railer.cartesian_move(prevPose.pose)
 
-        await self.railer.place_car_on_track(1, track_pose_st)
-
         return res
+    
+    async def place_on_track(self, req, res):
+        carID = 1
+        track_pose_st = self.railer.build_track_pose(0, self.railer.carMeasurements[carID])
+        await self.railer.place_car_on_track(1, track_pose_st)
 
     async def test_orientation_callback(self, req, res):
         """Test orientation."""
