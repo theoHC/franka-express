@@ -56,12 +56,10 @@ class Railer:
             trackFrame: name of track frame
             trackLen: length of track in meters
         """
-        i = 0
+        trackDistances = [0.0, 0.17]
 
-        trackDistances = [0.0, 0.0]
-
-        for car_id, approx_location in cars.items():
-            track_fraction = i + 1 / (len(cars) + 2)
+        for i, info in enumerate(cars.items()):
+            car_id, approx_location = info
 
             car_info = self.carMeasurements[car_id]
 
@@ -72,16 +70,13 @@ class Railer:
             await self.pickup_car(car_pose, car_info) 
 
             # Move car to track position
-            track_offset = trackDistances[i]  # trackLen * track_fraction
+            track_offset = trackDistances[i]
             track_pose_st = self.build_track_pose(track_offset, car_info)
             await self.place_car_on_track(
                 car_id=car_id,
                 track_pose_st=track_pose_st)
             # Seat the bogies on the rails
             await self.seat_bogies(track_pose_st, car_id)
-
-            i += 1
-
     # -------------------------------------------------------------------------
     # Scanning
 
@@ -224,6 +219,8 @@ class Railer:
             f'Seating back bogie at {back_bogie_pose.pose.position}')
         await self.seat_single_bogie(back_bogie_pose)
 
+        back_bogie_pose.pose.position.z = .2
+
         await self.cartesian_move(back_bogie_pose.pose)
 
     async def seat_single_bogie(self, bogie_pose_st: PoseStamped):
@@ -241,7 +238,7 @@ class Railer:
         lifted_pose.pose.position.z += lift_height
         await self.cartesian_move(lifted_pose.pose, vel_factor=0.05)
 
-        await self.gripper_set(self.BOGIE_WIDTH)
+        await self.gripper_set(self.BOGIE_WIDTH - .001)
 
         sleep(.5)
 
