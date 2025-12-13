@@ -49,7 +49,7 @@ class Railer:
         pick it up, put it on a designated spot on the track, and align bogies
         with the rails.
         """
-        trackDistances = [0.0, 0.17]
+        trackDistances = [-.1, 0.07]
 
         for i, info in enumerate(cars.items()):
             car_id, approx_location = info
@@ -212,31 +212,31 @@ class Railer:
 
     async def seat_single_bogie(self, bogie_pose_st: PoseStamped):
         """Grab a bogie, lift slightly, and reseat it on the rails."""
-        lift_height = 0.007  # 3mm lift
+        lift_height = 0.005  # 3mm lift
 
         # Move to bogie
         await self.cartesian_move(bogie_pose_st.pose)
 
         # Grab bogie
-        await self.gripper_set(self.BOGIE_WIDTH + .002)
+        await self.gripper_set(self.BOGIE_WIDTH + .0042)
 
         # Lift slightly
         lifted_pose = deepcopy(bogie_pose_st)
         lifted_pose.pose.position.z += lift_height
         await self.cartesian_move(lifted_pose.pose, vel_factor=0.05)
 
-        await self.gripper_set(self.BOGIE_WIDTH - .001)
+        await self.gripper_set(self.BOGIE_WIDTH)
 
         sleep(.5)
 
-        await self.gripper_set(self.BOGIE_WIDTH + .002)
+        await self.gripper_set(self.BOGIE_WIDTH + .0042)
 
         # add pause
         sleep(.5)
         # Set back down
 
         lifted_pose = deepcopy(bogie_pose_st)
-        lifted_pose.pose.position.z += .003
+        lifted_pose.pose.position.z += .001
 
         await self.cartesian_move(bogie_pose_st.pose, vel_factor=.05)
         sleep(.5)
