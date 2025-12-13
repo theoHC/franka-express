@@ -253,6 +253,27 @@ class Railer:
         # Release
         await self.gripper_set(0.06)
 
+    async def get_sideshove_pose(
+            self, pose_st: PoseStamped, car_id: int, front: bool
+    ) -> PoseStamped:
+        """Calculate bogie position in base frame."""
+        car_info = self.carMeasurements[car_id]
+        bogie_pose = deepcopy(pose_st)
+
+        # Calculate X offset based on front or back
+        y_offset = .019
+
+        bogie_pose.pose.position.y = y_offset
+
+        # bogie_pose.pose.position.z
+
+        # Transform to base frame
+        outpose: PoseStamped = self.conductor.tf_buffer.transform(
+            bogie_pose, 'base')
+        outpose.pose.position.z = .0435 + self.GRIPPER_OFFSET
+
+        return outpose
+
     async def get_bogie_pose(
             self, pose_st: PoseStamped, car_id: int, front: bool
     ) -> PoseStamped:
