@@ -246,9 +246,9 @@ class Conductor(Node):
         carID = 1
         track_pose_st = self.railer.build_track_pose(0, self.railer.carMeasurements[carID])
         prevPose, shovePose = await self.railer.get_sideshove_pose(track_pose_st, carID)
-        self.railer.cartesian_move(prevPose)
+        await self.railer.cartesian_move(prevPose)
         time.sleep(2)
-        self.railer.cartesian_move(shovePose)
+        await self.railer.cartesian_move(shovePose)
 
         return res
 
