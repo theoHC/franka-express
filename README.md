@@ -25,7 +25,7 @@ ros2 service call /choochoo std_srvs/srv/Empty
 
 ## Train Railer Demo
 
-A service call that does the following:
+The `/choo choo` empty service call does the following:
 
 1. Scan the scene to detect the track and locomotive
 2. Move to car staging area
